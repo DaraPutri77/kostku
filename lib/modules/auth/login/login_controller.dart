@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../app/routes/app_routes.dart';
+
 class LoginController extends GetxController {
   // ============================================================
   // FORM
@@ -151,20 +153,11 @@ class LoginController extends GetxController {
   }
 
   // ============================================================
-  // REGISTER
+  // REGISTER NAVIGATION
   // ============================================================
 
   void showRegisterMessage() {
-    Get.snackbar(
-      'Registrasi KostKu',
-      'Halaman register akan diintegrasikan pada modul berikutnya.',
-      snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: forest,
-      colorText: Colors.white,
-      margin: const EdgeInsets.all(16),
-      borderRadius: 14,
-      duration: const Duration(seconds: 3),
-    );
+    Get.toNamed(AppRoutes.register);
   }
 
   // ============================================================
