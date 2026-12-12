@@ -20,50 +20,62 @@ class LoginView extends StatelessWidget {
             colors: [Color(0xFFF3EEDF), Color(0xFFFFFCF6), Color(0xFFEEF3EA)],
           ),
         ),
-        child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final width = constraints.maxWidth;
-              final isDesktop = width >= 1120;
-              final isPhone = width < 480;
+        child: SizedBox.expand(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const _PageBackgroundDecor(),
+              SafeArea(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final width = constraints.maxWidth;
+                    final isDesktop = width >= 1120;
+                    final isPhone = width < 480;
 
-              final horizontalPadding = width < 380
-                  ? 12.0
-                  : width < 768
-                  ? 18.0
-                  : 28.0;
+                    final horizontalPadding = width < 380
+                        ? 12.0
+                        : width < 768
+                        ? 18.0
+                        : 28.0;
 
-              final maxWidth = isDesktop ? 1280.0 : 860.0;
-              final desktopHeight = (constraints.maxHeight - 48.0)
-                  .clamp(680.0, 840.0)
-                  .toDouble();
+                    final maxWidth = isDesktop ? 1280.0 : 860.0;
+                    // Give the desktop Row a finite height. This avoids
+                    // intrinsic measurement of scrollable form descendants.
+                    final desktopHeight = (constraints.maxHeight - 48.0)
+                        .clamp(680.0, 820.0)
+                        .toDouble();
 
-              return SingleChildScrollView(
-                physics: const ClampingScrollPhysics(),
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: horizontalPadding,
-                      vertical: isPhone ? 12 : 24,
-                    ),
-                    child: Center(
+                    return SingleChildScrollView(
+                      physics: const ClampingScrollPhysics(),
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
                       child: ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: maxWidth),
-                        child: _LoginShell(
-                          controller: controller,
-                          isDesktop: isDesktop,
-                          isPhone: isPhone,
-                          desktopHeight: desktopHeight,
+                        constraints: BoxConstraints(
+                          minHeight: constraints.maxHeight,
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: horizontalPadding,
+                            vertical: isPhone ? 12 : 24,
+                          ),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(maxWidth: maxWidth),
+                              child: _LoginShell(
+                                controller: controller,
+                                isDesktop: isDesktop,
+                                isPhone: isPhone,
+                                desktopHeight: desktopHeight,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
+                    );
+                  },
                 ),
-              );
-            },
+              ),
+            ],
           ),
         ),
       ),
@@ -84,7 +96,6 @@ class _KostColors {
   static const forestLight = Color(0xFF4D7A63);
 
   static const sage = Color(0xFFE8EFE6);
-  static const sageSoft = Color(0xFFF2F6F0);
 
   static const terracotta = Color(0xFFD79B74);
 
@@ -95,6 +106,56 @@ class _KostColors {
   static const input = Color(0xFFFCFAF5);
 
   static const error = Color(0xFFD45D54);
+}
+
+// ============================================================
+// PAGE BACKGROUND DECOR
+// ============================================================
+
+class _PageBackgroundDecor extends StatelessWidget {
+  const _PageBackgroundDecor();
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Stack(
+        children: [
+          Positioned(
+            top: -70,
+            left: -70,
+            child: _blurBlob(
+              220,
+              const Color(0xFFE7D7BF).withValues(alpha: 0.25),
+            ),
+          ),
+          Positioned(
+            top: 60,
+            right: -40,
+            child: _blurBlob(
+              180,
+              const Color(0xFFDCE8DA).withValues(alpha: 0.22),
+            ),
+          ),
+          Positioned(
+            bottom: -90,
+            right: 120,
+            child: _blurBlob(
+              240,
+              const Color(0xFFEADDC8).withValues(alpha: 0.22),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _blurBlob(double size, Color color) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+    );
+  }
 }
 
 // ============================================================
@@ -350,9 +411,13 @@ class _BrandPanel extends StatelessWidget {
             height: 1.7,
           ),
         ),
-        const SizedBox(height: 22),
-        const _HouseIllustration(height: 160),
-        const SizedBox(height: 16),
+        const SizedBox(height: 18),
+        const Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(bottom: 16),
+            child: _HouseIllustration(height: null),
+          ),
+        ),
         const Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -371,7 +436,7 @@ class _BrandPanel extends StatelessWidget {
             ),
           ],
         ),
-        const Spacer(),
+        const SizedBox(height: 16),
         Row(
           children: [
             const Icon(
@@ -494,7 +559,7 @@ class _FeatureChip extends StatelessWidget {
 // ============================================================
 
 class _HouseIllustration extends StatelessWidget {
-  final double height;
+  final double? height;
 
   const _HouseIllustration({required this.height});
 
@@ -799,7 +864,7 @@ class _LoginFormPanel extends StatelessWidget {
                 height: 1.6,
               ),
             ),
-            SizedBox(height: desktop ? 18 : 16),
+            SizedBox(height: desktop ? 24 : 16),
             _fieldLabel('Alamat Email'),
             const SizedBox(height: 8),
             TextFormField(
@@ -858,52 +923,44 @@ class _LoginFormPanel extends StatelessWidget {
             _newUserDivider(),
             const SizedBox(height: 11),
             _registerFooter(),
-            const SizedBox(height: 16),
-            _securityFooter(),
           ],
         ),
       ),
     );
 
     return Container(
-      color: _KostColors.white,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          if (!desktop) {
-            return Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: horizontal,
-                vertical: vertical,
-              ),
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 450),
-                  child: formContent,
-                ),
-              ),
-            );
-          }
-
-          return SingleChildScrollView(
-            physics: const ClampingScrollPhysics(),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: horizontal,
-                  vertical: vertical,
-                ),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 450),
-                    child: formContent,
-                  ),
-                ),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFFFFDF9), Color(0xFFFFFCF7)],
+        ),
+      ),
+      child: Stack(
+        children: [
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(painter: _FormLeafPainter()),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: horizontal,
+              vertical: vertical,
+            ),
+            child: Align(
+              // Desktop: center the complete login form vertically so the
+              // lower part of the panel does not look empty. On smaller
+              // screens keep the form top-aligned so it remains scrollable
+              // and is not pushed below the keyboard.
+              alignment: desktop ? Alignment.center : Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 450),
+                child: formContent,
               ),
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }
@@ -1171,38 +1228,122 @@ class _LoginFormPanel extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _securityFooter() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: _KostColors.sageSoft,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFDDE7DC)),
-      ),
-      child: const Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            Icons.verified_user_outlined,
-            color: _KostColors.forestLight,
-            size: 18,
-          ),
-          SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Privasi dan keamanan akunmu merupakan prioritas KostKu. '
-              'Jangan bagikan password kepada siapa pun.',
-              style: TextStyle(
-                color: _KostColors.muted,
-                fontSize: 10,
-                height: 1.55,
-              ),
-            ),
-          ),
-        ],
-      ),
+// ============================================================
+// FORM PANEL BOTANICAL DECORATION
+// ============================================================
+
+class _FormLeafPainter extends CustomPainter {
+  const _FormLeafPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stemPaint = Paint()
+      ..color = _KostColors.forestLight.withValues(alpha: 0.13)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+
+    final upperStem = Path()
+      ..moveTo(size.width * 1.02, size.height * 0.02)
+      ..cubicTo(
+        size.width * 0.94,
+        size.height * 0.10,
+        size.width * 0.91,
+        size.height * 0.19,
+        size.width * 0.82,
+        size.height * 0.25,
+      );
+    canvas.drawPath(upperStem, stemPaint);
+
+    _drawLeaf(
+      canvas,
+      Offset(size.width * 0.91, size.height * 0.13),
+      52,
+      -0.72,
+      const Color(0xFF9CB79A).withValues(alpha: 0.17),
+    );
+    _drawLeaf(
+      canvas,
+      Offset(size.width * 0.88, size.height * 0.20),
+      44,
+      0.60,
+      const Color(0xFFB8C9A9).withValues(alpha: 0.16),
+    );
+    _drawLeaf(
+      canvas,
+      Offset(size.width * 0.96, size.height * 0.07),
+      38,
+      0.45,
+      const Color(0xFFD7B18E).withValues(alpha: 0.14),
+    );
+
+    final lowerStem = Path()
+      ..moveTo(size.width * 1.03, size.height * 1.02)
+      ..cubicTo(
+        size.width * 0.92,
+        size.height * 0.92,
+        size.width * 0.91,
+        size.height * 0.82,
+        size.width * 0.78,
+        size.height * 0.76,
+      );
+    canvas.drawPath(lowerStem, stemPaint);
+
+    _drawLeaf(
+      canvas,
+      Offset(size.width * 0.91, size.height * 0.89),
+      58,
+      -0.58,
+      const Color(0xFF9CB79A).withValues(alpha: 0.13),
+    );
+    _drawLeaf(
+      canvas,
+      Offset(size.width * 0.86, size.height * 0.82),
+      46,
+      0.62,
+      const Color(0xFFB8C9A9).withValues(alpha: 0.13),
     );
   }
+
+  void _drawLeaf(
+    Canvas canvas,
+    Offset origin,
+    double length,
+    double angle,
+    Color color,
+  ) {
+    canvas.save();
+    canvas.translate(origin.dx, origin.dy);
+    canvas.rotate(angle);
+
+    final leaf = Path()
+      ..moveTo(0, 0)
+      ..quadraticBezierTo(length * 0.48, -length * 0.58, length, 0)
+      ..quadraticBezierTo(length * 0.50, length * 0.48, 0, 0)
+      ..close();
+
+    canvas.drawPath(leaf, Paint()..color = color);
+    canvas.drawPath(
+      leaf,
+      Paint()
+        ..color = _KostColors.forestLight.withValues(alpha: 0.12)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8,
+    );
+    canvas.drawLine(
+      Offset.zero,
+      Offset(length * 0.82, 0),
+      Paint()
+        ..color = _KostColors.forestLight.withValues(alpha: 0.13)
+        ..strokeWidth = 0.8
+        ..strokeCap = StrokeCap.round,
+    );
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _FormLeafPainter oldDelegate) => false;
 }
