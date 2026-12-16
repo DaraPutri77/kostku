@@ -1,5 +1,13 @@
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
+import '../../../app/routes/app_routes.dart';
+import '../../../core/services/auth_api_service.dart';
+import '../../../core/services/auth_repository.dart';
+import '../../../core/services/auth_session_state.dart';
+
 class RegisterController extends GetxController {
   final formKey = GlobalKey<FormState>();
 
@@ -28,6 +36,7 @@ class RegisterController extends GetxController {
 
   void toggleTerms(bool? value) {
     acceptedTerms.value = value ?? false;
+
     if (acceptedTerms.value) {
       showTermsError.value = false;
     }
@@ -86,18 +95,15 @@ class RegisterController extends GetxController {
   }
 
   Future<void> register() async {
-    if (isLoading.value) {
-      return;
-    }
+    if (isLoading.value) return;
 
     FocusManager.instance.primaryFocus?.unfocus();
 
     final isFormValid = formKey.currentState?.validate() ?? false;
-    final hasAcceptedTerms = acceptedTerms.value;
 
-    showTermsError.value = !hasAcceptedTerms;
+    showTermsError.value = !acceptedTerms.value;
 
-    if (!isFormValid || !hasAcceptedTerms) {
+    if (!isFormValid || !acceptedTerms.value) {
       return;
     }
 
@@ -107,13 +113,18 @@ class RegisterController extends GetxController {
     isLoading.value = true;
 
     try {
-      // Simulasi validasi UI. Penyimpanan akun belum aktif karena
-      // integrasi REST API/backend belum menjadi bagian tahap ini.
-      await Future.delayed(const Duration(milliseconds: 450));
+      await Get.find<AuthRepository>().register(
+        email: emailController.text,
+        password: passwordController.text,
+      );
+
+      Get.find<AuthSessionState>().markAuthenticated();
+
+      Get.offAllNamed(AppRoutes.home);
 
       Get.snackbar(
-        'Form tervalidasi',
-        'Form pendaftaran siap dihubungkan ke layanan API KostKu.',
+        'Pendaftaran berhasil',
+        'Akun berhasil dibuat. Selamat datang di KostKu.',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: forestDark,
         colorText: Colors.white,
@@ -121,16 +132,25 @@ class RegisterController extends GetxController {
         borderRadius: 14,
         duration: const Duration(seconds: 3),
       );
-    } catch (_) {
+    } on AuthApiException catch (e) {
       Get.snackbar(
-        'Terjadi kesalahan',
-        'Silakan periksa kembali data dan coba lagi.',
+        'Pendaftaran gagal',
+        e.message,
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: error,
         colorText: Colors.white,
         margin: const EdgeInsets.all(16),
         borderRadius: 14,
-        duration: const Duration(seconds: 3),
+      );
+    } catch (_) {
+      Get.snackbar(
+        'Terjadi kesalahan',
+        'Tidak dapat menghubungi server. Periksa koneksi internet.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: error,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(16),
+        borderRadius: 14,
       );
     } finally {
       isLoading.value = false;
@@ -138,8 +158,10 @@ class RegisterController extends GetxController {
   }
 
   void goToLogin() {
-  Get.back();
-}
+    // Kembali ke halaman Login yang sudah ada.
+    // Tidak membuat LoginController dan GlobalKey baru.
+    Get.back();
+  }
 
   @override
   void onClose() {
@@ -147,6 +169,7 @@ class RegisterController extends GetxController {
     emailController.dispose();
     passwordController.dispose();
     confirmPasswordController.dispose();
+
     super.onClose();
   }
 }
