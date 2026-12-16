@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../constants/app_colors.dart';
@@ -9,7 +10,6 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       scaffoldBackgroundColor: AppColors.background,
-
       colorScheme:
           ColorScheme.fromSeed(
             seedColor: AppColors.primary,
@@ -20,9 +20,7 @@ class AppTheme {
             surface: AppColors.surface,
             error: AppColors.error,
           ),
-
       visualDensity: VisualDensity.standard,
-
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surface,
@@ -49,7 +47,6 @@ class AppTheme {
           borderSide: const BorderSide(color: AppColors.error),
         ),
       ),
-
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
