@@ -1,6 +1,9 @@
 import 'package:get/get.dart';
 
 import '../../modules/auth/login/login_view.dart';
+import '../../modules/auth/onboarding/onboarding_view.dart';
+import '../../modules/auth/splash/splash_view.dart';
+import '../../modules/auth/register_role/register_role_view.dart';
 import '../../modules/auth/register/register_binding.dart';
 import '../../modules/auth/register/register_view.dart';
 import '../../modules/home/home_controller.dart';
@@ -11,6 +14,9 @@ import 'app_routes.dart';
 
 class AppPages {
   static final pages = [
+    GetPage(name: AppRoutes.splash, page: () => const SplashView()),
+    GetPage(name: AppRoutes.onboarding, page: () => const OnboardingView()),
+    GetPage(name: AppRoutes.registerRole, page: () => const RegisterRoleView()),
     GetPage(
       name: AppRoutes.login,
       page: () => const LoginView(),

@@ -1,4 +1,3 @@
-// ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../core/constants/app_colors.dart';
@@ -13,6 +12,9 @@ class CustomTextField extends StatelessWidget {
   final TextInputType keyboardType;
   final String? Function(String?)? validator;
   final TextInputAction textInputAction;
+  final bool enabled;
+  final Iterable<String>? autofillHints;
+  final ValueChanged<String>? onFieldSubmitted;
 
   const CustomTextField({
     super.key,
@@ -25,6 +27,9 @@ class CustomTextField extends StatelessWidget {
     this.keyboardType = TextInputType.text,
     this.validator,
     this.textInputAction = TextInputAction.next,
+    this.enabled = true,
+    this.autofillHints,
+    this.onFieldSubmitted,
   });
 
   @override
@@ -32,47 +37,21 @@ class CustomTextField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 9),
+        Text(label, style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 8),
         TextFormField(
           controller: controller,
           obscureText: obscureText,
           keyboardType: keyboardType,
           textInputAction: textInputAction,
           validator: validator,
-          style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
+          enabled: enabled,
+          autofillHints: autofillHints,
+          onFieldSubmitted: onFieldSubmitted,
           decoration: InputDecoration(
             hintText: hint,
-            prefixIcon: Icon(prefixIcon, size: 19, color: AppColors.secondary),
+            prefixIcon: Icon(prefixIcon, size: 20, color: AppColors.muted),
             suffixIcon: suffixIcon,
-            filled: true,
-            fillColor: AppColors.surfaceSoft,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 17,
-              vertical: 19,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide.none,
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppColors.border),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(
-                color: AppColors.primary,
-                width: 1.5,
-              ),
-            ),
           ),
         ),
       ],
