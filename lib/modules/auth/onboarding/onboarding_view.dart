@@ -45,30 +45,31 @@ class _OnboardingViewState extends State<OnboardingView> {
   }
 
   Widget _visual(int index) {
-    if (index == 0) {
-      return Image.asset(
-        'assets/images/kost_onboarding.png',
-        fit: BoxFit.cover,
-        semanticLabel: 'Ilustrasi kamar kost yang nyaman',
-        errorBuilder: (_, _, _) => const Center(
-          child: Icon(Icons.bed_outlined, color: AppColors.primary, size: 90),
-        ),
-      );
-    }
-    final booking = index == 1;
-    return ColoredBox(
-      color: booking ? AppColors.primaryContainer : AppColors.accentContainer,
-      child: Center(
-        child: Container(
-          width: 144,
-          height: 144,
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(32),
-            border: Border.all(color: AppColors.border),
-          ),
+    const images = [
+      'assets/images/kost_onboarding.png',
+      'assets/images/kost_onboarding_booking.png',
+      'assets/images/kost_preview_exterior.png',
+    ];
+    const labels = [
+      'Ilustrasi kamar kost yang nyaman',
+      'Ilustrasi menggunakan ponsel untuk booking kost',
+      'Ilustrasi bangunan kost yang dikelola pemilik',
+    ];
+    const fallbackIcons = [
+      Icons.bed_outlined,
+      Icons.calendar_month_rounded,
+      Icons.apartment_rounded,
+    ];
+    return Image.asset(
+      images[index],
+      fit: BoxFit.cover,
+      width: double.infinity,
+      semanticLabel: labels[index],
+      errorBuilder: (_, _, _) => ColoredBox(
+        color: AppColors.primaryContainer,
+        child: Center(
           child: Icon(
-            booking ? Icons.calendar_month_rounded : Icons.apartment_rounded,
+            fallbackIcons[index],
             color: AppColors.primary,
             size: 80,
           ),

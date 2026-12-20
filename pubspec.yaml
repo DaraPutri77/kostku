@@ -35,6 +35,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/kost_onboarding.png
+    - assets/images/kost_preview_exterior.png
+    - assets/images/kost_onboarding_booking.png
     - assets/fonts/PlusJakartaSans-OFL.txt
   fonts:
     - family: PlusJakartaSans
