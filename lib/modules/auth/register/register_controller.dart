@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../app/routes/app_routes.dart';
+import '../../../core/constants/app_colors.dart';
+import '../register_role/register_role_view.dart';
 import '../../../core/services/auth_api_service.dart';
 import '../../../core/services/auth_repository.dart';
 import '../../../core/services/auth_session_state.dart';
@@ -16,15 +18,22 @@ class RegisterController extends GetxController {
   final passwordController = TextEditingController();
   final confirmPasswordController = TextEditingController();
 
+  final Rx<RegistrationRole> selectedRole;
+  final bool _fromLogin;
+
+  RegisterController({RegistrationEntry? entry})
+      : selectedRole = (entry?.role ?? RegistrationRole.tenant).obs,
+        _fromLogin = entry?.fromLogin ?? false;
+
   final RxBool isPasswordHidden = true.obs;
   final RxBool isConfirmPasswordHidden = true.obs;
   final RxBool isLoading = false.obs;
   final RxBool acceptedTerms = false.obs;
   final RxBool showTermsError = false.obs;
 
-  static const Color forest = Color(0xFF173D32);
-  static const Color forestDark = Color(0xFF102E27);
-  static const Color error = Color(0xFFD45D54);
+  static const Color forest = AppColors.primary;
+  static const Color forestDark = AppColors.primaryDark;
+  static const Color error = AppColors.error;
 
   void togglePasswordVisibility() {
     isPasswordHidden.value = !isPasswordHidden.value;
@@ -124,7 +133,7 @@ class RegisterController extends GetxController {
 
       Get.snackbar(
         'Pendaftaran berhasil',
-        'Akun berhasil dibuat. Selamat datang di KostKu.',
+        'Autentikasi demo berhasil. Selamat datang di KostKu.',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: forestDark,
         colorText: Colors.white,
@@ -158,9 +167,11 @@ class RegisterController extends GetxController {
   }
 
   void goToLogin() {
-    // Kembali ke halaman Login yang sudah ada.
-    // Tidak membuat LoginController dan GlobalKey baru.
-    Get.back();
+    if (_fromLogin) {
+      Get.back();
+    } else {
+      Get.offAllNamed(AppRoutes.login);
+    }
   }
 
   @override

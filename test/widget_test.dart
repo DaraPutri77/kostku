@@ -47,7 +47,7 @@ void main() {
       reason: 'Error rendering pada layar $width x $height',
     );
 
-    expect(find.text('Senang bertemu kembali!'), findsOneWidget);
+    expect(find.text('Masuk ke akun Anda'), findsOneWidget);
     expect(find.text('Ingat saya'), findsOneWidget);
     expect(find.byType(TextFormField), findsNWidgets(2));
   }

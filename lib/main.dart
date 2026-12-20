@@ -15,7 +15,6 @@ Future<void> main() async {
 
   final tokenStorage = TokenStorageService();
 
-  final hasToken = await tokenStorage.hasToken();
 
   final apiService = AuthApiService();
 
@@ -31,11 +30,11 @@ Future<void> main() async {
   Get.put<AuthRepository>(repository, permanent: true);
 
   Get.put<AuthSessionState>(
-    AuthSessionState(isAuthenticated: hasToken),
+    AuthSessionState(isAuthenticated: false),
     permanent: true,
   );
 
-  runApp(KostKuApp(initialRoute: hasToken ? AppRoutes.home : AppRoutes.login));
+  runApp(const KostKuApp(initialRoute: AppRoutes.splash));
 }
 
 class KostKuApp extends StatelessWidget {

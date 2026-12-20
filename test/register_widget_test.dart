@@ -151,6 +151,7 @@ void main() {
 
     await tester.enterText(find.byType(TextFormField).at(3), 'password123');
 
+    await tester.ensureVisible(find.byType(Checkbox));
     await tester.tap(find.byType(Checkbox));
     await tester.pump();
 
@@ -190,7 +191,7 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    expect(find.text('Senang bertemu kembali!'), findsOneWidget);
+    expect(find.text('Masuk ke akun Anda'), findsOneWidget);
 
     expect(Get.isRegistered<LoginController>(), isTrue);
 
@@ -199,6 +200,20 @@ void main() {
     await tester.ensureVisible(registerLink);
     await tester.tap(registerLink);
     await tester.pumpAndSettle();
+
+    expect(find.text('Pilih peran'), findsOneWidget);
+
+    final ownerRole = find.text('Pemilik Kost');
+    await tester.ensureVisible(ownerRole);
+    await tester.tap(ownerRole);
+    await tester.pumpAndSettle();
+
+    final lanjutkan = find.text('Lanjutkan');
+    await tester.ensureVisible(lanjutkan);
+    await tester.tap(lanjutkan);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pemilik Kost'), findsOneWidget);
 
     expect(find.text('Buat akun KostKu'), findsOneWidget);
 
@@ -210,7 +225,7 @@ void main() {
     await tester.tap(loginLink);
     await tester.pumpAndSettle();
 
-    expect(find.text('Senang bertemu kembali!'), findsOneWidget);
+    expect(find.text('Masuk ke akun Anda'), findsOneWidget);
 
     expect(Get.isRegistered<LoginController>(), isTrue);
 
