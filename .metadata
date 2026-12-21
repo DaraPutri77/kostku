@@ -11,8 +11,11 @@ project_type: app
 
 # Tracks metadata for the flutter migrate command
 migration:
-  platforms:
+    platforms:
     - platform: root
+      create_revision: abaf9c523780a608bd46686fd5e53740a07077f8
+      base_revision: abaf9c523780a608bd46686fd5e53740a07077f8
+    - platform: android
       create_revision: abaf9c523780a608bd46686fd5e53740a07077f8
       base_revision: abaf9c523780a608bd46686fd5e53740a07077f8
     - platform: web
