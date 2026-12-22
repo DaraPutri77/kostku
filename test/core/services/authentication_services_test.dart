@@ -130,6 +130,27 @@ void main() {
   });
 
   group('AuthRepository', () {
+    test('Login tanpa ingat saya hanya menyimpan sesi di memori', () async {
+      final api = AuthApiService(
+        client: MockClient((_) async => http.Response(
+          jsonEncode({'token': 'temporary-token'}), 200,
+        )),
+        apiKey: 'test-key',
+      );
+      addTearDown(api.close);
+      final storage = FakeTokenStorage()..token = 'old-token';
+      final repository = AuthRepository(apiService: api, tokenStorage: storage);
+      await repository.login(
+        email: 'test@example.com', password: 'password123', persistSession: false,
+      );
+      expect(storage.token, isNull);
+      expect(await repository.isAuthenticated(), isTrue);
+      final restarted = AuthRepository(apiService: api, tokenStorage: storage);
+      expect(await restarted.isAuthenticated(), isFalse);
+      await repository.logout();
+      expect(await repository.isAuthenticated(), isFalse);
+    });
+
     test('Login menyimpan token dan logout menghapusnya', () async {
       final client = MockClient((request) async {
         return http.Response(

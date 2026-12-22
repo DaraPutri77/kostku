@@ -1,7 +1,10 @@
-// ignore_for_file: deprecated_member_use
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../app/routes/app_routes.dart';
+import '../../core/constants/app_colors.dart';
+import '../../widgets/kostku_components.dart';
 import 'home_controller.dart';
 
 class HomeView extends GetView<HomeController> {
@@ -16,7 +19,6 @@ class HomeView extends GetView<HomeController> {
         actions: [
           Obx(() {
             final loading = controller.isLoggingOut.value;
-
             return TextButton.icon(
               onPressed: loading ? null : controller.logout,
               icon: loading
@@ -31,33 +33,39 @@ class HomeView extends GetView<HomeController> {
           }),
         ],
       ),
-      body: const Center(
-        child: Card(
-          margin: EdgeInsets.all(24),
-          child: Padding(
-            padding: EdgeInsets.all(32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.home_work_rounded,
-                  size: 64,
-                  color: Color(0xFF173D32),
-                ),
-                SizedBox(height: 20),
-                Text(
-                  'Selamat Datang di KostKu',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                  textAlign: TextAlign.center,
-                ),
-                SizedBox(height: 10),
-                Text(
-                  'Anda berhasil masuk ke aplikasi.',
-                  textAlign: TextAlign.center,
-                ),
-              ],
+      body: KostKuFormPage(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 24),
+            const KostKuBrand(),
+            const SizedBox(height: 24),
+            KostKuCard(
+              child: Column(
+                children: [
+                  const Icon(Icons.home_work_rounded, size: 56, color: AppColors.primary),
+                  const SizedBox(height: 16),
+                  Text('Selamat Datang di KostKu',
+                    style: Theme.of(context).textTheme.headlineLarge,
+                    textAlign: TextAlign.center),
+                  const SizedBox(height: 8),
+                  const Text('Anda berhasil masuk ke aplikasi.', textAlign: TextAlign.center),
+                  if (kDebugMode) ...[
+                    const SizedBox(height: 20),
+                    const KostKuNotice(message: 'Akun ReqRes belum memiliki peran server. Dashboard tersedia sebagai preview pengembangan saja.'),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        onPressed: () => Get.toNamed<dynamic>(AppRoutes.workspacePreview),
+                        child: const Text('Preview dashboard'),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );

@@ -1,40 +1,49 @@
-// ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
 
-class AppColors {
-  AppColors._();
+abstract final class AppColors {
+  static const primary = Color(0xFF173D32);
+  static const onPrimary = Color(0xFFFFFFFF);
+  static const primaryContainer = Color(0xFFEAF5EF);
+  static const onPrimaryContainer = primary;
+  static const secondary = Color(0xFF167D55);
+  static const onSecondary = Color(0xFFFFFFFF);
+  static const secondaryContainer = Color(0xFFD8F3E5);
+  static const onSecondaryContainer = Color(0xFF0E4F36);
+  static const accent = Color(0xFFB98B49);
+  static const onAccent = Color(0xFF2C2C2C);
+  static const accentContainer = Color(0xFFFDF3E3);
+  static const onAccentContainer = Color(0xFF6B4C1E);
+  static const background = Color(0xFFF8F7F3);
+  static const surface = Color(0xFFFFFFFF);
+  static const onSurface = Color(0xFF24332E);
+  static const surfaceVariant = Color(0xFFF0F2EE);
+  static const muted = Color(0xFF566860);
+  static const border = Color(0xFFE2E8E2);
+  static const outline = Color(0xFF8B9992);
+  static const success = secondary;
+  static const successContainer = primaryContainer;
+  static const onSuccessContainer = primary;
+  static const warning = Color(0xFFA16207);
+  static const warningContainer = Color(0xFFFEF3C7);
+  static const onWarningContainer = Color(0xFF78350F);
+  static const error = Color(0xFFBA1A1A);
+  static const errorContainer = Color(0xFFFFDAD6);
+  static const onErrorContainer = Color(0xFF93000A);
+  static const info = Color(0xFF1D4ED8);
+  static const infoContainer = Color(0xFFDBEAFE);
+  static const onInfoContainer = Color(0xFF1E3A8A);
+  static const disabledBg = Color(0xFFE8ECE8);
+  static const disabledText = Color(0xFF7B8A83);
 
-  // Primary brand
-  static const Color primary = Color(0xFF174B45);
-  static const Color primaryDark = Color(0xFF103A35);
-
-  // Secondary brand
-  static const Color secondary = Color(0xFF4F8F80);
-  static const Color secondaryLight = Color(0xFFB8D5C9);
-
-  // Accent
-  static const Color accent = Color(0xFFFFA879);
-  static const Color accentSoft = Color(0xFFFFE4D5);
-
-  // Background
-  static const Color background = Color(0xFFF3F7F4);
-  static const Color surface = Color(0xFFFFFFFF);
-  static const Color surfaceSoft = Color(0xFFEDF3EF);
-
-  // Text
-  static const Color textPrimary = Color(0xFF1F302C);
-  static const Color textSecondary = Color(0xFF73817B);
-  static const Color textLight = Color(0xFFA4B0AA);
-
-  // Border
-  static const Color border = Color(0xFFE1E9E4);
-
-  // Status
-  static const Color success = Color(0xFF27805D);
-  static const Color error = Color(0xFFC64F4F);
-
-  // Gradient
-  static const Color gradientStart = Color(0xFF123F3A);
-  static const Color gradientMiddle = Color(0xFF1D665B);
-  static const Color gradientEnd = Color(0xFF73A99A);
+  // Compatibility with existing modules.
+  static const primaryDark = Color(0xFF102E27);
+  static const secondaryLight = secondaryContainer;
+  static const accentSoft = accentContainer;
+  static const surfaceSoft = surfaceVariant;
+  static const textPrimary = onSurface;
+  static const textSecondary = muted;
+  static const textLight = disabledText;
+  static const gradientStart = primary;
+  static const gradientMiddle = secondary;
+  static const gradientEnd = secondaryLight;
 }
