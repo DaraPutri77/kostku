@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/services/device_location_service.dart';
+import '../../../core/services/place_search_service.dart';
 import 'location_accuracy.dart';
 
 /// A geographic property marker. Never infer coordinates from a listing name.
@@ -23,12 +24,16 @@ class KostKuLocationMap extends StatefulWidget {
   const KostKuLocationMap({
     super.key,
     this.device,
+    this.place,
+    this.onPointTap,
     this.pins = const [],
     this.height = 330,
     this.loadTiles = true,
   });
 
   final DeviceLocation? device;
+  final PlaceSelection? place;
+  final ValueChanged<LatLng>? onPointTap;
   final List<KostKuMapPin> pins;
   final double height;
 
@@ -62,8 +67,14 @@ class _KostKuLocationMapState extends State<KostKuLocationMap> {
 
   LatLng? get _devicePoint {
     final location = widget.device;
-    if (location == null || !hasMapLocation(location)) return null;
+    if (location == null || !isNearbyLocationUsable(location)) return null;
     return LatLng(location.latitude, location.longitude);
+  }
+
+  LatLng? get _placePoint {
+    final place = widget.place;
+    if (place == null || !place.isValid) return null;
+    return LatLng(place.latitude, place.longitude);
   }
 
   List<KostKuMapPin> get _pins => widget.pins
@@ -72,13 +83,31 @@ class _KostKuLocationMapState extends State<KostKuLocationMap> {
 
   List<LatLng> get _points {
     final position = _devicePoint;
-    return [if (position != null) position, for (final pin in _pins) pin.point];
+    final selected = _placePoint;
+    final bounds = widget.place?.bounds;
+    // Keep the selected location in focus, even if unrelated or distant
+    // properties happen to exist in the results.
+    if (position != null) return [position];
+    if (selected != null) {
+      return [
+        selected,
+        if (bounds != null && bounds.isValid) ...[
+          LatLng(bounds.south, bounds.west),
+          LatLng(bounds.north, bounds.east),
+        ],
+      ];
+    }
+    return [for (final pin in _pins) pin.point];
   }
 
   LatLng get _center =>
-      _devicePoint ?? (_pins.isNotEmpty ? _pins.first.point : _jombangViewport);
+      _devicePoint ??
+      _placePoint ??
+      (_pins.isNotEmpty ? _pins.first.point : _jombangViewport);
   double get _zoom => _devicePoint != null
       ? locationMapZoom(widget.device)
+      : _placePoint != null
+      ? 16
       : _pins.isNotEmpty
       ? 15
       : 12;
@@ -149,9 +178,10 @@ class _KostKuLocationMapState extends State<KostKuLocationMap> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final point = _devicePoint;
-    final good = isNearbyLocationUsable(widget.device);
+    final selected = _placePoint;
     final accuracy = widget.device?.accuracy;
-    final tone = good ? const Color(0xFF1674D1) : const Color(0xFFD29317);
+    final precise = isPreciseDeviceLocation(widget.device);
+    final tone = precise ? const Color(0xFF1674D1) : const Color(0xFFD29317);
     final points = _points;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -184,6 +214,9 @@ class _KostKuLocationMapState extends State<KostKuLocationMap> {
                           flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
                         ),
                         onMapReady: _onReady,
+                        onTap: widget.onPointTap == null
+                            ? null
+                            : (_, point) => widget.onPointTap!(point),
                       ),
                       children: [
                         if (widget.loadTiles)
@@ -216,9 +249,9 @@ class _KostKuLocationMapState extends State<KostKuLocationMap> {
                                 width: 38,
                                 height: 38,
                                 child: Tooltip(
-                                  message: good
-                                      ? 'Perkiraan lokasi Anda'
-                                      : 'Lokasi perkiraan, akurasi rendah',
+                                  message: precise
+                                      ? 'Lokasi perangkat'
+                                      : 'Lokasi perkiraan perangkat',
                                   child: Container(
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
@@ -232,12 +265,25 @@ class _KostKuLocationMapState extends State<KostKuLocationMap> {
                                       ],
                                     ),
                                     child: Icon(
-                                      good
-                                          ? Icons.my_location
-                                          : Icons.location_searching,
+                                      Icons.my_location,
                                       color: tone,
                                       size: 21,
                                     ),
+                                  ),
+                                ),
+                              ),
+                            if (selected != null)
+                              Marker(
+                                point: selected,
+                                width: 40,
+                                height: 44,
+                                alignment: Alignment.topCenter,
+                                child: Tooltip(
+                                  message: widget.place!.label,
+                                  child: const Icon(
+                                    Icons.place,
+                                    size: 40,
+                                    color: Color(0xFFB45309),
                                   ),
                                 ),
                               ),
@@ -329,11 +375,11 @@ class _KostKuLocationMapState extends State<KostKuLocationMap> {
               'Sebagian ubin peta gagal dimuat. Periksa internet; pencarian manual tetap tersedia.',
             ),
           ),
-        if (point == null && _pins.isEmpty)
+        if (point == null && selected == null && _pins.isEmpty)
           const Padding(
             padding: EdgeInsets.only(top: 8),
             child: Text(
-              'Peta area awal Jombang. Belum ada titik lokasi yang dipilih.',
+              'Belum ada lokasi terpilih. Cari tempat atau pilih titik pada peta.',
             ),
           ),
       ],

@@ -72,18 +72,25 @@ void main() {
     expect(second.distanceKm(device), closeTo(111.2, 0.3));
     expect(third.distanceKm(device), isNull);
   });
-  test('low accuracy prevents misleading distance and nearest sort', () {
-    const device = DeviceLocation(latitude: 0, longitude: 0, accuracy: 200000);
-    expect(first.distanceKm(device), isNull);
-    expect(
-      filterListings(
-        [second, first],
-        sort: ExploreSort.nearest,
-        location: device,
-      ).map((p) => p.id),
-      [2, 1],
-    );
-  });
+  test(
+    'confirmed broad estimate can serve as an approximate distance reference',
+    () {
+      const device = DeviceLocation(
+        latitude: 0,
+        longitude: 0,
+        accuracy: 200000,
+      );
+      expect(first.distanceKm(device), closeTo(0, 0.001));
+      expect(
+        filterListings(
+          [second, first],
+          sort: ExploreSort.nearest,
+          location: device,
+        ).map((p) => p.id),
+        [1, 2],
+      );
+    },
+  );
   test('shake threshold and price format', () {
     expect(isStrongShake(0, 0, 9.8), isFalse);
     expect(isStrongShake(20, 0, 0), isTrue);

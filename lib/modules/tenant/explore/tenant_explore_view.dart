@@ -6,8 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
 import '../../../core/services/device_location_service.dart';
+import '../../../core/services/place_search_service.dart';
 import '../../../widgets/dashboard_components.dart';
 import '../location/location_view.dart';
+import '../location/location_accuracy.dart';
 import 'explore_filter.dart';
 import 'tenant_result_map_view.dart';
 
@@ -16,10 +18,12 @@ class TenantExploreView extends StatefulWidget {
     super.key,
     required this.locationReader,
     required this.loader,
+    this.placeReader,
     this.testCatalog = false,
   });
   final LocationReader locationReader;
   final ExploreLoader loader;
+  final PlaceSearchReader? placeReader;
   final bool testCatalog;
 
   @override
@@ -34,6 +38,7 @@ class _TenantExploreViewState extends State<TenantExploreView>
   bool _onlyAvailable = false;
   ExploreSort _sort = ExploreSort.recommended;
   DeviceLocation? _device;
+  PlaceSelection? _place;
   late Future<List<ExploreListing>> _listings;
   StreamSubscription<AccelerometerEvent>? _sensor;
   AccelerometerEvent? _event;
@@ -77,11 +82,12 @@ class _TenantExploreViewState extends State<TenantExploreView>
     final subscription = _sensor;
     _sensor = null;
     if (subscription != null) unawaited(subscription.cancel());
-    if (mounted)
+    if (mounted) {
       setState(() {
         _event = null;
         _sensorMessage = message;
       });
+    }
   }
 
   void _startSensor() {
@@ -129,8 +135,10 @@ class _TenantExploreViewState extends State<TenantExploreView>
       MaterialPageRoute(
         builder: (_) => TenantLocationView(
           reader: widget.locationReader,
-          initialArea: _area,
+          placeReader: widget.placeReader,
+          initialArea: _place?.label ?? _area,
           initialDevice: _device,
+          initialPlace: _place,
         ),
       ),
     );
@@ -138,7 +146,10 @@ class _TenantExploreViewState extends State<TenantExploreView>
     setState(() {
       _area = result.area;
       _device = result.device;
-      if (_device == null && _sort == ExploreSort.nearest) {
+      _place = result.place;
+      if (_device != null || _place != null) {
+        _sort = ExploreSort.nearest;
+      } else if (_sort == ExploreSort.nearest) {
         _sort = ExploreSort.recommended;
       }
     });
@@ -148,7 +159,11 @@ class _TenantExploreViewState extends State<TenantExploreView>
     if (_sensor != null) _stopSensor();
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => TenantResultMapView(listings: results, device: _device),
+        builder: (_) => TenantResultMapView(
+          listings: results,
+          device: _device,
+          place: _place,
+        ),
       ),
     );
   }
@@ -162,6 +177,7 @@ class _TenantExploreViewState extends State<TenantExploreView>
     _onlyAvailable = false;
     _sort = ExploreSort.recommended;
     _device = null;
+    _place = null;
   });
 
   @override
@@ -192,6 +208,7 @@ class _TenantExploreViewState extends State<TenantExploreView>
               availableOnly: _onlyAvailable,
               sort: _sort,
               location: _device,
+              place: _place,
             );
             return ListView(
               padding: const EdgeInsets.all(20),
@@ -220,16 +237,16 @@ class _TenantExploreViewState extends State<TenantExploreView>
                   onPressed: _selectLocation,
                   icon: const Icon(Icons.location_on_outlined),
                   label: Text(
-                    _area.isEmpty
-                        ? (_device == null
-                              ? 'Pilih area / lokasi perangkat'
-                              : 'Titik GPS dipilih')
-                        : _area,
+                    _place?.name ??
+                        (_device == null
+                            ? 'Pilih area / lokasi perangkat'
+                            : 'Titik GPS dipilih'),
                   ),
                 ),
+                if (_place != null) Text(_place!.label),
                 if (_device != null)
                   Text(
-                    'Lokasi perangkat diperoleh · akurasi sekitar ${_device!.accuracy.toStringAsFixed(0)} m',
+                    '${isPreciseDeviceLocation(_device) ? "Lokasi perangkat" : "Lokasi perkiraan perangkat"} · akurasi sekitar ${formatLocationAccuracy(_device!.accuracy)}',
                   ),
                 const SizedBox(height: 12),
                 Wrap(
@@ -297,10 +314,10 @@ class _TenantExploreViewState extends State<TenantExploreView>
                           value: ExploreSort.highestPrice,
                           child: Text('Harga tertinggi'),
                         ),
-                        if (_device != null)
+                        if (_device != null || _place != null)
                           const DropdownMenuItem(
                             value: ExploreSort.nearest,
-                            child: Text('Jarak terdekat (garis lurus)'),
+                            child: Text('Jarak dari titik pilihan (perkiraan)'),
                           ),
                       ],
                       onChanged: (v) =>
@@ -395,7 +412,11 @@ class _TenantExploreViewState extends State<TenantExploreView>
                     minWidth: 280,
                     children: [
                       for (final p in results)
-                        _ListingCard(property: p, device: _device),
+                        _ListingCard(
+                          property: p,
+                          device: _device,
+                          place: _place,
+                        ),
                     ],
                   ),
               ],
@@ -408,9 +429,14 @@ class _TenantExploreViewState extends State<TenantExploreView>
 }
 
 class _ListingCard extends StatelessWidget {
-  const _ListingCard({required this.property, required this.device});
+  const _ListingCard({
+    required this.property,
+    required this.device,
+    this.place,
+  });
   final ExploreListing property;
   final DeviceLocation? device;
+  final PlaceSelection? place;
   @override
   Widget build(BuildContext context) => Card(
     clipBehavior: Clip.antiAlias,
@@ -457,7 +483,7 @@ class _ListingCard extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               Text('${property.availableRooms} kamar tersedia'),
-              if (property.distanceKm(device) case final km?)
+              if (property.distanceKm(device, place: place) case final km?)
                 Text('Sekitar ${km.toStringAsFixed(1)} km garis lurus'),
             ],
           ),

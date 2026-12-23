@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../../../core/services/device_location_service.dart';
+import '../../../core/services/place_search_service.dart';
 import '../location/location_accuracy.dart';
 
 enum ExploreSort { recommended, lowestPrice, highestPrice, nearest }
@@ -28,11 +29,21 @@ class ExploreListing {
   final Uint8List? photo;
   final double? latitude, longitude;
 
-  double? distanceKm(DeviceLocation? device) {
+  double? distanceKm(DeviceLocation? device, {PlaceSelection? place}) {
     final lat = latitude;
     final lng = longitude;
-    if (device == null ||
-        !isNearbyLocationUsable(device) ||
+    final referenceLat = place?.isValid == true
+        ? place!.latitude
+        : isNearbyLocationUsable(device)
+        ? device!.latitude
+        : null;
+    final referenceLng = place?.isValid == true
+        ? place!.longitude
+        : isNearbyLocationUsable(device)
+        ? device!.longitude
+        : null;
+    if (referenceLat == null ||
+        referenceLng == null ||
         lat == null ||
         lng == null ||
         !isMapCoordinate(lat, lng)) {
@@ -40,10 +51,10 @@ class ExploreListing {
     }
     double radians(double deg) => deg * math.pi / 180;
     final a =
-        math.pow(math.sin(radians(lat - device.latitude) / 2), 2) +
-        math.cos(radians(device.latitude)) *
+        math.pow(math.sin(radians(lat - referenceLat) / 2), 2) +
+        math.cos(radians(referenceLat)) *
             math.cos(radians(lat)) *
-            math.pow(math.sin(radians(lng - device.longitude) / 2), 2);
+            math.pow(math.sin(radians(lng - referenceLng) / 2), 2);
     return 6371 * 2 * math.asin(math.sqrt(a.clamp(0, 1)));
   }
 }
@@ -59,6 +70,7 @@ List<ExploreListing> filterListings(
   bool availableOnly = false,
   ExploreSort sort = ExploreSort.recommended,
   DeviceLocation? location,
+  PlaceSelection? place,
 }) {
   final q = query.trim().toLowerCase();
   final a = area.trim().toLowerCase();
@@ -70,8 +82,19 @@ List<ExploreListing> filterListings(
       p.type,
       ...p.facilities,
     ].join(' ').toLowerCase();
+    final bounds = place?.bounds;
+    final hasCoordinates = isMapCoordinate(p.latitude, p.longitude);
+    final matchesArea =
+        place != null &&
+            place.isArea &&
+            !place.manualPoint &&
+            bounds != null &&
+            bounds.isValid &&
+            hasCoordinates
+        ? bounds.contains(p.latitude!, p.longitude!)
+        : '${p.area} ${p.address}'.toLowerCase().contains(a);
     return searchable.contains(q) &&
-        '${p.area} ${p.address}'.toLowerCase().contains(a) &&
+        matchesArea &&
         (type == 'Semua' || p.type == type) &&
         (maxPrice == null || p.monthlyPrice <= maxPrice) &&
         (!availableOnly || p.availableRooms > 0);
@@ -84,11 +107,12 @@ List<ExploreListing> filterListings(
     case ExploreSort.highestPrice:
       filtered.sort((a, b) => b.monthlyPrice.compareTo(a.monthlyPrice));
     case ExploreSort.nearest:
-      if (isNearbyLocationUsable(location)) {
+      if (isNearbyLocationUsable(location) || place?.isValid == true) {
         filtered.sort(
-          (a, b) => (a.distanceKm(location) ?? double.infinity).compareTo(
-            b.distanceKm(location) ?? double.infinity,
-          ),
+          (a, b) => (a.distanceKm(location, place: place) ?? double.infinity)
+              .compareTo(
+                b.distanceKm(location, place: place) ?? double.infinity,
+              ),
         );
       }
   }
