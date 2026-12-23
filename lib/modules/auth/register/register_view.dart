@@ -39,7 +39,7 @@ class RegisterView extends GetView<RegisterController> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Isi data untuk membuat akun demo.',
+              'Isi data untuk membuat akun KostKu.',
               style: text.bodyMedium?.copyWith(color: AppColors.muted),
             ),
             const SizedBox(height: 16),
@@ -165,7 +165,7 @@ class RegisterView extends GetView<RegisterController> {
                           value: accepted,
                           onChanged: loading ? null : controller.toggleTerms,
                           title: const Text(
-                            'Saya memahami bahwa ini adalah akun demo ReqRes.',
+                            'Saya memahami bahwa nama, email, dan peran digunakan untuk membuat akun KostKu.',
                           ),
                         ),
                         if (termsError)
@@ -190,7 +190,7 @@ class RegisterView extends GetView<RegisterController> {
             ),
             const SizedBox(height: 12),
             const KostKuNotice(
-              message: 'Demo: hanya email dan password dikirim ke ReqRes. Nama dan peran belum tersimpan. Gunakan akun uji, bukan data pribadi.',
+              message: 'Daftar sebagai penyewa atau pemilik. Admin ditetapkan oleh pengelola sistem. Gunakan kata sandi baru khusus KostKu.',
             ),
             const SizedBox(height: 8),
             Wrap(

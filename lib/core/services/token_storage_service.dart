@@ -11,12 +11,13 @@ abstract interface class TokenStorage {
 }
 
 class TokenStorageService implements TokenStorage {
-  static const String _tokenKey = 'kostku_auth_token';
+  final String _tokenKey;
 
   final FlutterSecureStorage _storage;
 
-  TokenStorageService({FlutterSecureStorage? storage})
-    : _storage = storage ?? FlutterSecureStorage();
+  TokenStorageService({FlutterSecureStorage? storage, String key = 'kostku_auth_token'})
+    : _tokenKey = key,
+      _storage = storage ?? FlutterSecureStorage();
 
   @override
   Future<void> saveToken(String token) async {

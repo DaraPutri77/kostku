@@ -9,6 +9,7 @@ import '../register_role/register_role_view.dart';
 import '../../../core/services/auth_api_service.dart';
 import '../../../core/services/auth_repository.dart';
 import '../../../core/services/auth_session_state.dart';
+import '../../../core/services/supabase_account_repository.dart';
 
 class RegisterController extends GetxController {
   final formKey = GlobalKey<FormState>();
@@ -22,8 +23,8 @@ class RegisterController extends GetxController {
   final bool _fromLogin;
 
   RegisterController({RegistrationEntry? entry})
-      : selectedRole = (entry?.role ?? RegistrationRole.tenant).obs,
-        _fromLogin = entry?.fromLogin ?? false;
+    : selectedRole = (entry?.role ?? RegistrationRole.tenant).obs,
+      _fromLogin = entry?.fromLogin ?? false;
 
   final RxBool isPasswordHidden = true.obs;
   final RxBool isConfirmPasswordHidden = true.obs;
@@ -62,6 +63,7 @@ class RegisterController extends GetxController {
       return 'Nama minimal 3 karakter';
     }
 
+    if (name.length > 100) return 'Nama maksimal 100 karakter';
     return null;
   }
 
@@ -122,7 +124,31 @@ class RegisterController extends GetxController {
     isLoading.value = true;
 
     try {
-      await Get.find<AuthRepository>().register(
+      final repository = Get.find<AuthRepository>();
+      if (repository is SupabaseAccountRepository) {
+        final confirmationNeeded = await repository.registerAccount(
+          fullName: nameController.text,
+          email: emailController.text,
+          password: passwordController.text,
+          role: selectedRole.value == RegistrationRole.owner
+              ? AccountRole.owner
+              : AccountRole.tenant,
+        );
+        Get.find<AuthSessionState>().markLoggedOut();
+        goToLogin();
+        Get.snackbar(
+          'Pendaftaran diproses',
+          confirmationNeeded
+              ? 'Periksa email konfirmasi. Jika akun sudah ada, silakan masuk.'
+              : 'Silakan masuk dengan email dan kata sandi akun Anda.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: forestDark,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 6),
+        );
+        return;
+      }
+      await repository.register(
         email: emailController.text,
         password: passwordController.text,
       );

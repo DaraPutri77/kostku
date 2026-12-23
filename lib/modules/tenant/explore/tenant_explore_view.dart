@@ -20,11 +20,13 @@ class TenantExploreView extends StatefulWidget {
     required this.loader,
     this.placeReader,
     this.testCatalog = false,
+    this.catalogLabel,
   });
   final LocationReader locationReader;
   final ExploreLoader loader;
   final PlaceSearchReader? placeReader;
   final bool testCatalog;
+  final String? catalogLabel;
 
   @override
   State<TenantExploreView> createState() => _TenantExploreViewState();
@@ -214,9 +216,9 @@ class _TenantExploreViewState extends State<TenantExploreView>
               padding: const EdgeInsets.all(20),
               children: [
                 Text(
-                  widget.testCatalog
+                  widget.catalogLabel ?? (widget.testCatalog
                       ? 'Data contoh untuk uji modul'
-                      : 'Katalog lokal · Properti tersimpan di perangkat ini',
+                      : 'Katalog lokal · Properti tersimpan di perangkat ini'),
                 ),
                 const SizedBox(height: 12),
                 Text(

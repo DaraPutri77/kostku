@@ -9,12 +9,12 @@ import '../../../widgets/primary_button.dart';
 enum RegistrationRole {
   tenant(
     'Pencari Kost',
-    'Cari hunian, simpan favorit, dan ajukan booking.',
+    'Cari hunian dan tentukan lokasi pencarian.',
     Icons.search_rounded,
   ),
   owner(
     'Pemilik Kost',
-    'Kelola properti, kamar, dan permintaan booking.',
+    'Kelola properti, kamar, foto, dan lokasi.',
     Icons.home_work_outlined,
   );
 
@@ -150,7 +150,7 @@ class _RegisterRoleViewState extends State<RegisterRoleView> {
             ],
             const SizedBox(height: 8),
             const KostKuNotice(
-              message: 'Pilihan peran masih berupa preferensi pada versi demo. Hak akses akan ditetapkan oleh backend KostKu.',
+              message: 'Pilih peran akun baru. Hak akses ditetapkan oleh server; admin tidak tersedia untuk pendaftaran umum.',
             ),
             const SizedBox(height: 24),
             PrimaryButton(

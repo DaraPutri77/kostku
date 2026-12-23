@@ -85,7 +85,7 @@ class _OwnerPropertiesViewState extends State<OwnerPropertiesView> {
       // transient SnackBar during a route transition.
       setState(() {
         _storageMessageIsError = false;
-        _storageMessage = 'Kost tersimpan dan terverifikasi di SQLite.';
+        _storageMessage = 'Kost tersimpan.';
       });
     } catch (error) {
       if (mounted) {
@@ -202,9 +202,7 @@ class _OwnerPropertiesViewState extends State<OwnerPropertiesView> {
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Statistik dihitung dari data SQLite pada perangkat ini. Tidak terhubung ke server.',
-                ),
+                const Text('Ringkasan properti dan ketersediaan kamar Anda.'),
                 if (_storageMessage != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
@@ -251,7 +249,7 @@ class _OwnerPropertiesViewState extends State<OwnerPropertiesView> {
                   minWidth: 140,
                   children: [
                     DashboardMetric(
-                      label: 'Properti lokal',
+                      label: 'Total properti',
                       value: '${drafts.length}',
                       icon: Icons.apartment,
                     ),
@@ -336,7 +334,9 @@ class _OwnerPropertiesViewState extends State<OwnerPropertiesView> {
                                             : 'Draft lokal',
                                       ),
                                     ),
-                                    const Text('Belum tersinkron ke server'),
+                                    const Text(
+                                      'Hanya tersimpan di perangkat ini',
+                                    ),
                                     Text(
                                       draft.name,
                                       style: Theme.of(context)
@@ -351,7 +351,33 @@ class _OwnerPropertiesViewState extends State<OwnerPropertiesView> {
                                     Text(
                                       '${draft.availableRooms} dari ${draft.totalRooms} kamar tersedia',
                                     ),
-                                    const SizedBox(height: 8),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      'Fasilitas',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall,
+                                    ),
+                                    const SizedBox(height: 6),
+                                    if (draft.facilities.isEmpty)
+                                      const Text(
+                                        'Belum ada fasilitas yang ditambahkan.',
+                                      )
+                                    else
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 6,
+                                        children: [
+                                          for (final facility
+                                              in draft.facilities)
+                                            Chip(
+                                              label: Text(facility),
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                            ),
+                                        ],
+                                      ),
+                                    const SizedBox(height: 12),
                                     Wrap(
                                       spacing: 8,
                                       children: [

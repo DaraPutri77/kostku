@@ -1,3 +1,5 @@
+import '../../../app/routes/app_routes.dart';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -22,11 +24,15 @@ class LoginView extends GetView<LoginController> {
             const SizedBox(height: 24),
             const KostKuBrand(),
             const SizedBox(height: 40),
-            Text('Masuk ke akun Anda',
-              style: text.headlineLarge?.copyWith(fontWeight: FontWeight.w700)),
+            Text(
+              'Masuk ke akun Anda',
+              style: text.headlineLarge?.copyWith(fontWeight: FontWeight.w700),
+            ),
             const SizedBox(height: 8),
-            Text('Masuk untuk melanjutkan aktivitas Anda di KostKu.',
-              style: text.bodyMedium?.copyWith(color: AppColors.muted)),
+            Text(
+              'Masuk untuk melanjutkan aktivitas Anda di KostKu.',
+              style: text.bodyMedium?.copyWith(color: AppColors.muted),
+            ),
             const SizedBox(height: 24),
             KostKuCard(
               child: Form(
@@ -62,15 +68,25 @@ class LoginView extends GetView<LoginController> {
                           textInputAction: TextInputAction.done,
                           onFieldSubmitted: (_) => controller.login(),
                           suffixIcon: IconButton(
-                            tooltip: hidden ? 'Tampilkan password' : 'Sembunyikan password',
-                            onPressed: loading ? null : controller.togglePasswordVisibility,
-                            icon: Icon(hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                            tooltip: hidden
+                                ? 'Tampilkan password'
+                                : 'Sembunyikan password',
+                            onPressed: loading
+                                ? null
+                                : controller.togglePasswordVisibility,
+                            icon: Icon(
+                              hidden
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                            ),
                           ),
                         ),
                         Align(
                           alignment: Alignment.centerRight,
                           child: TextButton(
-                            onPressed: loading ? null : controller.showForgotPasswordMessage,
+                            onPressed: loading
+                                ? null
+                                : controller.showForgotPasswordMessage,
                             child: const Text('Lupa password?'),
                           ),
                         ),
@@ -80,10 +96,16 @@ class LoginView extends GetView<LoginController> {
                           title: const Text('Ingat saya'),
                           subtitle: const Text('Simpan sesi di perangkat ini'),
                           value: remember,
-                          onChanged: loading ? null : controller.toggleRememberMe,
+                          onChanged: loading
+                              ? null
+                              : controller.toggleRememberMe,
                         ),
                         const SizedBox(height: 16),
-                        PrimaryButton(text: 'Masuk', onPressed: controller.login, isLoading: loading),
+                        PrimaryButton(
+                          text: 'Masuk',
+                          onPressed: controller.login,
+                          isLoading: loading,
+                        ),
                       ],
                     );
                   }),
@@ -91,17 +113,34 @@ class LoginView extends GetView<LoginController> {
               ),
             ),
             const SizedBox(height: 12),
-            const KostKuNotice(message: 'Gunakan akun uji ReqRes, bukan kredensial akun pribadi.'),
+            const KostKuNotice(
+              message:
+                  'Masuk menggunakan akun KostKu. Dashboard mengikuti peran yang tersimpan di server.',
+            ),
             const SizedBox(height: 12),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => Get.toNamed<dynamic>(AppRoutes.localWorkspace),
+              icon: const Icon(Icons.storage_outlined),
+              label: const Text('Gunakan KostKu secara lokal'),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Tidak memerlukan akun. Data hanya berada pada perangkat ini.',
+            ),
             Wrap(
               alignment: WrapAlignment.center,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 const Text('Belum punya akun KostKu?'),
-                Obx(() => TextButton(
-                  onPressed: controller.isLoading.value ? null : controller.showRegisterMessage,
-                  child: const Text('Daftar sekarang'),
-                )),
+                Obx(
+                  () => TextButton(
+                    onPressed: controller.isLoading.value
+                        ? null
+                        : controller.showRegisterMessage,
+                    child: const Text('Daftar sekarang'),
+                  ),
+                ),
               ],
             ),
           ],

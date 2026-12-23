@@ -95,26 +95,27 @@ void main() {
     final repo = _TestRepository();
     await _openForm(tester, repo);
     await _fill(tester);
+    final wifi = find.widgetWithText(FilterChip, 'Wi-Fi');
+    await tester.ensureVisible(wifi);
+    await tester.tap(wifi);
+    await tester.pumpAndSettle();
     expect(_saveButton, findsOneWidget);
     await tester.tap(_saveButton);
     await tester.pumpAndSettle();
     expect(repo.saves, 1);
     expect(repo.reads, greaterThanOrEqualTo(2));
     expect((await repo.list()).single.totalRooms, 10);
+    expect((await repo.list()).single.facilities, ['Wi-Fi']);
     expect(find.text('Kost Uji Amel'), findsOneWidget);
+    final facility = find.widgetWithText(Chip, 'Wi-Fi');
+    expect(facility, findsOneWidget);
     expect(find.text('1'), findsOneWidget);
     expect(find.text('10'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
-    expect(
-      find.text('Kost tersimpan dan terverifikasi di SQLite.'),
-      findsOneWidget,
-    );
+    expect(find.text('Kost tersimpan.'), findsOneWidget);
     expect(find.byKey(const ValueKey('property-save-status')), findsOneWidget);
     await tester.pump(const Duration(seconds: 6));
-    expect(
-      find.text('Kost tersimpan dan terverifikasi di SQLite.'),
-      findsOneWidget,
-    );
+    expect(find.text('Kost tersimpan.'), findsOneWidget);
   });
 
   testWidgets(
@@ -177,10 +178,7 @@ void main() {
       find.textContaining('Kost belum ditemukan saat membaca ulang SQLite'),
       findsOneWidget,
     );
-    expect(
-      find.text('Kost tersimpan dan terverifikasi di SQLite.'),
-      findsNothing,
-    );
+    expect(find.text('Kost tersimpan.'), findsNothing);
     expect(find.byKey(const ValueKey('property-save-status')), findsOneWidget);
     final add = find.byKey(const ValueKey('add-property'));
     expect(tester.widget<FilledButton>(add).onPressed, isNull);

@@ -14,8 +14,8 @@ abstract interface class PropertyDraftRepository {
 }
 
 /// Local SQLite drafts scoped to a supplied owner identifier.
-/// Local scope is not server authorization. This repository is for the
-/// explicitly local device workspace, not private server-account data.
+/// Local scope is not server authorization. Account records are kept on
+/// this device and only explicitly listed account records enter its catalogue.
 class SqlitePropertyDraftRepository implements PropertyDraftRepository {
   SqlitePropertyDraftRepository({
     required String ownerId,
@@ -46,7 +46,8 @@ class SqlitePropertyDraftRepository implements PropertyDraftRepository {
   }
 
   Future<sqlite.Database> _open() {
-    final selectedFactory = factory ?? (kIsWeb ? databaseFactoryFfiWeb : sqlite.databaseFactory);
+    final selectedFactory =
+        factory ?? (kIsWeb ? databaseFactoryFfiWeb : sqlite.databaseFactory);
     return selectedFactory.openDatabase(
       databaseName,
       options: sqlite.OpenDatabaseOptions(
@@ -57,8 +58,12 @@ class SqlitePropertyDraftRepository implements PropertyDraftRepository {
             await db.execute('ALTER TABLE drafts ADD COLUMN latitude REAL');
             await db.execute('ALTER TABLE drafts ADD COLUMN longitude REAL');
             await db.execute('ALTER TABLE drafts ADD COLUMN accuracy REAL');
-            await db.execute('ALTER TABLE drafts ADD COLUMN listed_locally INTEGER NOT NULL DEFAULT 0 CHECK(listed_locally IN (0,1))');
-            await db.execute('ALTER TABLE drafts ADD COLUMN is_synced INTEGER NOT NULL DEFAULT 0 CHECK(is_synced IN (0,1))');
+            await db.execute(
+              'ALTER TABLE drafts ADD COLUMN listed_locally INTEGER NOT NULL DEFAULT 0 CHECK(listed_locally IN (0,1))',
+            );
+            await db.execute(
+              'ALTER TABLE drafts ADD COLUMN is_synced INTEGER NOT NULL DEFAULT 0 CHECK(is_synced IN (0,1))',
+            );
           }
         },
         onCreate: (db, _) async {
@@ -91,38 +96,70 @@ class SqlitePropertyDraftRepository implements PropertyDraftRepository {
               PRIMARY KEY(draft_id, photo_order)
             )
           ''');
-          await db.execute('CREATE INDEX drafts_owner ON drafts(owner_id, updated_at)');
+          await db.execute(
+            'CREATE INDEX drafts_owner ON drafts(owner_id, updated_at)',
+          );
         },
       ),
     );
   }
 
   @override
-  Future<List<PropertyDraft>> list() async {
+  Future<List<PropertyDraft>> list() =>
+      _readRows(where: 'owner_id = ?', whereArgs: [_ownerId]);
+
+  /// Read-only local catalogue across owners that explicitly opted in.
+  /// Guest workspace records and unlisted account drafts are excluded.
+  Future<List<PropertyDraft>> listAccountCatalog() => _readRows(
+    where: 'owner_id LIKE ? AND listed_locally = ?',
+    whereArgs: ['account:%', 1],
+  );
+
+  Future<List<PropertyDraft>> _readRows({
+    required String where,
+    required List<Object?> whereArgs,
+  }) async {
     final db = await _database();
     return db.transaction((txn) async {
-      final rows = await txn.query('drafts', where: 'owner_id = ?', whereArgs: [_ownerId], orderBy: 'updated_at DESC, id DESC');
+      final rows = await txn.query(
+        'drafts',
+        where: where,
+        whereArgs: whereArgs,
+        orderBy: 'updated_at DESC, id DESC',
+      );
       final results = <PropertyDraft>[];
       for (final row in rows) {
-        final photos = await txn.query('draft_photos', where: 'draft_id = ?', whereArgs: [row['id']], orderBy: 'photo_order');
-        results.add(PropertyDraft(
-          id: row['id'] as int,
-          latitude: (row['latitude'] as num?)?.toDouble(),
-          longitude: (row['longitude'] as num?)?.toDouble(),
-          accuracy: (row['accuracy'] as num?)?.toDouble(),
-          listedLocally: row['listed_locally'] == 1,
-          isSynced: row['is_synced'] == 1,
-          name: row['name'] as String,
-          area: row['area'] as String,
-          address: row['address'] as String,
-          type: row['type'] as String,
-          monthlyPrice: row['monthly_price'] as int,
-          totalRooms: row['total_rooms'] as int,
-          availableRooms: row['available_rooms'] as int,
-          facilities: List<String>.from(jsonDecode(row['facilities'] as String) as List),
-          rules: row['rules'] as String,
-          photos: [for (final photo in photos) Uint8List.fromList((photo['bytes'] as List).cast<int>())],
-        ));
+        final photos = await txn.query(
+          'draft_photos',
+          where: 'draft_id = ?',
+          whereArgs: [row['id']],
+          orderBy: 'photo_order',
+        );
+        results.add(
+          PropertyDraft(
+            id: row['id'] as int,
+            latitude: (row['latitude'] as num?)?.toDouble(),
+            longitude: (row['longitude'] as num?)?.toDouble(),
+            accuracy: (row['accuracy'] as num?)?.toDouble(),
+            listedLocally: row['listed_locally'] == 1,
+            isSynced: row['is_synced'] == 1,
+            name: row['name'] as String,
+            area: row['area'] as String,
+            address: row['address'] as String,
+            type: row['type'] as String,
+            monthlyPrice: row['monthly_price'] as int,
+            totalRooms: row['total_rooms'] as int,
+            availableRooms: row['available_rooms'] as int,
+            facilities: List<String>.from(
+              jsonDecode(row['facilities'] as String) as List,
+            ),
+            rules: row['rules'] as String,
+            photos: [
+              for (final photo in photos)
+                Uint8List.fromList((photo['bytes'] as List).cast<int>()),
+            ],
+          ),
+        );
       }
       return results;
     });
@@ -160,25 +197,46 @@ class SqlitePropertyDraftRepository implements PropertyDraftRepository {
         id = await txn.insert('drafts', row);
       } else {
         id = draft.id!;
-        final count = await txn.update('drafts', row, where: 'id = ? AND owner_id = ?', whereArgs: [id, _ownerId]);
+        final count = await txn.update(
+          'drafts',
+          row,
+          where: 'id = ? AND owner_id = ?',
+          whereArgs: [id, _ownerId],
+        );
         if (count != 1) {
           throw StateError('Draft tidak ditemukan.');
         }
-        await txn.delete('draft_photos', where: 'draft_id = ?', whereArgs: [id]);
+        await txn.delete(
+          'draft_photos',
+          where: 'draft_id = ?',
+          whereArgs: [id],
+        );
       }
       for (var i = 0; i < draft.photos.length; i++) {
-        await txn.insert('draft_photos', {'draft_id': id, 'photo_order': i, 'bytes': draft.photos[i]});
+        await txn.insert('draft_photos', {
+          'draft_id': id,
+          'photo_order': i,
+          'bytes': draft.photos[i],
+        });
       }
       // Verify the actual row and photo count inside the same transaction.
       // Any failure rolls back the write rather than reporting fake success.
       final savedRows = await txn.query(
         'drafts',
-        columns: ['id', 'name', 'monthly_price', 'total_rooms', 'available_rooms'],
+        columns: [
+          'id',
+          'name',
+          'monthly_price',
+          'total_rooms',
+          'available_rooms',
+        ],
         where: 'id = ? AND owner_id = ?',
         whereArgs: [id, _ownerId],
       );
       if (id <= 0 || savedRows.length != 1) {
-        throw StateError('Baris kost tidak ditemukan setelah penulisan SQLite.');
+        throw StateError(
+          'Baris kost tidak ditemukan setelah penulisan SQLite.',
+        );
       }
       final saved = savedRows.single;
       if (saved['name'] != draft.name.trim() ||
@@ -203,7 +261,11 @@ class SqlitePropertyDraftRepository implements PropertyDraftRepository {
   @override
   Future<void> delete(int id) async {
     final db = await _database();
-    await db.delete('drafts', where: 'id = ? AND owner_id = ?', whereArgs: [id, _ownerId]);
+    await db.delete(
+      'drafts',
+      where: 'id = ? AND owner_id = ?',
+      whereArgs: [id, _ownerId],
+    );
   }
 
   /// The app holds one repository for its module lifetime. Used by tests.
