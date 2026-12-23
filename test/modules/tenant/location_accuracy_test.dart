@@ -9,7 +9,7 @@ void main() {
     expect(isMapCoordinate(0, 181), isFalse);
     expect(isMapCoordinate(-7.54, 112.23), isTrue);
   });
-  test('only valid device locations with usable accuracy can sort nearby', () {
+  test('valid estimates remain selectable while quality is classified', () {
     const good = DeviceLocation(
       latitude: -7.54,
       longitude: 112.23,
@@ -22,7 +22,10 @@ void main() {
     );
     expect(isNearbyLocationUsable(good), isTrue);
     expect(hasMapLocation(bad), isTrue);
-    expect(isNearbyLocationUsable(bad), isFalse);
+    expect(isNearbyLocationUsable(bad), isTrue);
+    expect(isPreciseDeviceLocation(good), isTrue);
+    expect(isPreciseDeviceLocation(bad), isFalse);
+    expect(needsBroadPreview(bad), isTrue);
     expect(locationMapZoom(good), greaterThan(locationMapZoom(bad)));
   });
 }

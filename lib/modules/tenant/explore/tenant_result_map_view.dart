@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../core/services/device_location_service.dart';
+import '../../../core/services/place_search_service.dart';
 import '../location/kostku_location_map.dart';
 import '../location/location_accuracy.dart';
 import 'explore_filter.dart';
@@ -12,11 +13,13 @@ class TenantResultMapView extends StatelessWidget {
     super.key,
     required this.listings,
     this.device,
+    this.place,
     this.loadTiles = true,
   });
 
   final List<ExploreListing> listings;
   final DeviceLocation? device;
+  final PlaceSelection? place;
   final bool loadTiles;
 
   void _showProperty(BuildContext context, ExploreListing property) {
@@ -39,7 +42,8 @@ class TenantResultMapView extends StatelessWidget {
               const SizedBox(height: 8),
               Text('${listingPrice(property.monthlyPrice)}/bulan'),
               Text('${property.availableRooms} kamar tersedia'),
-              if (property.distanceKm(device) case final distance?)
+              if (property.distanceKm(device, place: place)
+                  case final distance?)
                 Text('Sekitar ${distance.toStringAsFixed(1)} km garis lurus'),
               const SizedBox(height: 16),
               FilledButton(
@@ -73,9 +77,15 @@ class TenantResultMapView extends StatelessWidget {
                 '${located.length} dari ${listings.length} kost memiliki titik peta',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
+              if (place != null) Text(place!.label),
+              if (device != null && !isPreciseDeviceLocation(device))
+                Text(
+                  'Titik perangkat adalah perkiraan ±${formatLocationAccuracy(device!.accuracy)}. Jarak dihitung dari pusat perkiraan, bukan posisi pasti.',
+                ),
               const SizedBox(height: 12),
               KostKuLocationMap(
                 device: device,
+                place: place,
                 height: 420,
                 loadTiles: loadTiles,
                 pins: [
