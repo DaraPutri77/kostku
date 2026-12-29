@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' as sb;
+
+import '../../core/services/cloud_property_repository.dart';
 
 import '../../core/services/device_location_service.dart';
 import '../../core/services/property_draft_repository.dart';
@@ -29,7 +32,8 @@ class AccountHomeView extends StatefulWidget {
 
 class _AccountHomeViewState extends State<AccountHomeView> {
   final _location = DeviceLocationService();
-  SqlitePropertyDraftRepository? _drafts;
+  CloudPropertyRepository? _drafts;
+  SupabasePropertyGateway? _catalog;
   Future<List<AccountProfile>>? _profiles;
 
   @override
@@ -39,7 +43,21 @@ class _AccountHomeViewState extends State<AccountHomeView> {
     if (profile != null &&
         (profile.role == AccountRole.owner ||
             profile.role == AccountRole.tenant)) {
-      _drafts = SqlitePropertyDraftRepository(ownerId: 'account:${profile.id}');
+      final gateway = SupabasePropertyGateway(
+        sb.Supabase.instance.client,
+        profile.id,
+      );
+      if (profile.role == AccountRole.owner) {
+        _drafts = CloudPropertyRepository(
+          SqlitePropertyDraftRepository(
+            ownerId: 'account:${profile.id}',
+            cloudEnabled: true,
+          ),
+          gateway,
+        );
+      } else {
+        _catalog = gateway;
+      }
     } else if (profile?.role == AccountRole.admin) {
       _profiles = widget.repository.listProfiles();
     }
@@ -70,8 +88,8 @@ class _AccountHomeViewState extends State<AccountHomeView> {
   }
 
   void _openTenant() {
-    final drafts = _drafts;
-    if (drafts == null ||
+    final catalog = _catalog;
+    if (catalog == null ||
         widget.repository.profile?.role != AccountRole.tenant) {
       return;
     }
@@ -79,8 +97,9 @@ class _AccountHomeViewState extends State<AccountHomeView> {
       MaterialPageRoute(
         builder: (_) => TenantExploreView(
           locationReader: _location,
-          loader: () async => localCatalog(await drafts.listAccountCatalog()),
-          catalogLabel: 'Katalog di perangkat ini. Kost dari perangkat lain belum tersedia.',
+          loader: catalog.catalog,
+          catalogUpdates: catalog.catalogUpdates,
+          catalogLabel: 'Katalog online · Kost dari pemilik terdaftar',
         ),
       ),
     );
@@ -131,7 +150,7 @@ class _AccountHomeViewState extends State<AccountHomeView> {
                 const SizedBox(height: 20),
                 if (profile.role == AccountRole.owner) ...[
                   const KostKuNotice(
-                    message: 'Kost yang ditampilkan di katalog dapat ditemukan penyewa pada perangkat ini. Belum tersedia secara online.',
+                    message: 'Publikasikan kost untuk menampilkannya kepada penyewa. Perubahan lokal akan disinkronkan saat koneksi tersedia.',
                   ),
                   const SizedBox(height: 16),
                   DashboardActionTile(
@@ -143,13 +162,13 @@ class _AccountHomeViewState extends State<AccountHomeView> {
                 ] else if (profile.role == AccountRole.tenant) ...[
                   DashboardActionTile(
                     label: 'Jelajah kost',
-                    description: 'Tentukan area, gunakan GPS, pilih titik, dan uji sensor.',
+                    description: 'Cari kost berdasarkan area, harga, fasilitas, dan lokasi.',
                     icon: Icons.search_outlined,
                     onTap: _openTenant,
                   ),
                   const SizedBox(height: 16),
                   const KostKuNotice(
-                    message: 'Jelajahi kost yang ditampilkan pada perangkat ini. Pemesanan dan katalog online belum tersedia.',
+                    message: 'Jelajahi kost yang dipublikasikan oleh pemilik. Pemesanan online belum tersedia.',
                   ),
                 ] else ...[
                   const Text('Daftar akun server'),

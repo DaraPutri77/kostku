@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../../core/services/property_draft_repository.dart';
+import '../../../core/services/cloud_property_repository.dart';
 import '../properties/property_draft.dart';
 
 class PropertyFormView extends StatefulWidget {
@@ -246,6 +247,7 @@ class _PropertyFormViewState extends State<PropertyFormView> {
       final savedId = await widget.repository.save(
         PropertyDraft(
           id: widget.draft?.id,
+          cloudRevision: widget.draft?.cloudRevision ?? 0,
           name: _name.text,
           area: _area.text,
           address: _address.text,
@@ -277,7 +279,9 @@ class _PropertyFormViewState extends State<PropertyFormView> {
         return true;
       }());
       _showSaveError(
-        'Kost gagal disimpan ke SQLite (${error.runtimeType}). Data formulir masih tersedia. Coba lagi.',
+        widget.repository is CloudPropertyRepository
+            ? 'Kost belum tersimpan. Jika data berubah di perangkat lain, kembali dan muat ulang sebelum mengedit.'
+            : 'Kost gagal disimpan ke SQLite (${error.runtimeType}). Data formulir masih tersedia. Coba lagi.',
       );
     } finally {
       if (mounted && _busy) setState(() => _busy = false);
@@ -365,8 +369,10 @@ class _PropertyFormViewState extends State<PropertyFormView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    'Data disimpan pada perangkat ini. Katalog lokal hanya dapat dilihat pada perangkat yang sama.',
+                  Text(
+                    widget.repository is CloudPropertyRepository
+                        ? 'Simpan kost dan publikasikan saat siap. Perubahan akan dikirim ketika koneksi tersedia.'
+                        : 'Data disimpan pada perangkat ini. Katalog lokal hanya dapat dilihat pada perangkat yang sama.',
                   ),
                   const SizedBox(height: 20),
                   Text(
@@ -538,9 +544,15 @@ class _PropertyFormViewState extends State<PropertyFormView> {
                     ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Tampilkan di katalog lokal'),
-                    subtitle: const Text(
-                      'Bukan publikasi online. Wajib minimal satu foto.',
+                    title: Text(
+                      widget.repository is CloudPropertyRepository
+                          ? 'Publikasikan kost'
+                          : 'Tampilkan di katalog lokal',
+                    ),
+                    subtitle: Text(
+                      widget.repository is CloudPropertyRepository
+                          ? 'Tampilkan kepada penyewa setelah sinkronisasi. Wajib minimal satu foto.'
+                          : 'Bukan publikasi online. Wajib minimal satu foto.',
                     ),
                     value: _listedLocally,
                     onChanged: _busy

@@ -21,12 +21,14 @@ class TenantExploreView extends StatefulWidget {
     this.placeReader,
     this.testCatalog = false,
     this.catalogLabel,
+    this.catalogUpdates,
   });
   final LocationReader locationReader;
   final ExploreLoader loader;
   final PlaceSearchReader? placeReader;
   final bool testCatalog;
   final String? catalogLabel;
+  final Stream<int>? catalogUpdates;
 
   @override
   State<TenantExploreView> createState() => _TenantExploreViewState();
@@ -43,6 +45,10 @@ class _TenantExploreViewState extends State<TenantExploreView>
   PlaceSelection? _place;
   late Future<List<ExploreListing>> _listings;
   StreamSubscription<AccelerometerEvent>? _sensor;
+  StreamSubscription<int>? _catalogSubscription;
+  Timer? _catalogPoll;
+  bool _catalogLoading = false;
+  bool _catalogQueued = false;
   AccelerometerEvent? _event;
   DateTime? _lastSample, _lastShake;
   String? _sensorMessage;
@@ -57,6 +63,31 @@ class _TenantExploreViewState extends State<TenantExploreView>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _listings = widget.loader();
+    if (widget.catalogUpdates != null) {
+      _catalogLoading = true;
+      void initialFinished() {
+        _catalogLoading = false;
+        if (_catalogQueued && mounted) {
+          _catalogQueued = false;
+          _reload();
+        }
+      }
+
+      unawaited(
+        _listings.then<void>(
+          (_) => initialFinished(),
+          onError: (Object _, StackTrace _) => initialFinished(),
+        ),
+      );
+      _catalogSubscription = widget.catalogUpdates!.listen(
+        (_) => _reload(),
+        onError: (Object _) {},
+      );
+      _catalogPoll = Timer.periodic(
+        const Duration(seconds: 30),
+        (_) => _reload(),
+      );
+    }
   }
 
   @override
@@ -65,6 +96,8 @@ class _TenantExploreViewState extends State<TenantExploreView>
     final subscription = _sensor;
     _sensor = null;
     if (subscription != null) unawaited(subscription.cancel());
+    unawaited(_catalogSubscription?.cancel() ?? Future<void>.value());
+    _catalogPoll?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -77,7 +110,32 @@ class _TenantExploreViewState extends State<TenantExploreView>
   }
 
   void _reload() {
-    if (mounted) setState(() => _listings = widget.loader());
+    if (!mounted) return;
+    if (widget.catalogUpdates == null) {
+      setState(() => _listings = widget.loader());
+      return;
+    }
+    if (_catalogLoading) {
+      _catalogQueued = true;
+      return;
+    }
+    _catalogLoading = true;
+    final next = widget.loader();
+    setState(() => _listings = next);
+    void finish() {
+      _catalogLoading = false;
+      if (_catalogQueued && mounted) {
+        _catalogQueued = false;
+        _reload();
+      }
+    }
+
+    unawaited(
+      next.then<void>(
+        (_) => finish(),
+        onError: (Object _, StackTrace _) => finish(),
+      ),
+    );
   }
 
   void _stopSensor([String? message]) {
@@ -216,9 +274,10 @@ class _TenantExploreViewState extends State<TenantExploreView>
               padding: const EdgeInsets.all(20),
               children: [
                 Text(
-                  widget.catalogLabel ?? (widget.testCatalog
-                      ? 'Data contoh untuk uji modul'
-                      : 'Katalog lokal · Properti tersimpan di perangkat ini'),
+                  widget.catalogLabel ??
+                      (widget.testCatalog
+                          ? 'Data contoh untuk uji modul'
+                          : 'Katalog lokal · Properti tersimpan di perangkat ini'),
                 ),
                 const SizedBox(height: 12),
                 Text(
@@ -391,7 +450,11 @@ class _TenantExploreViewState extends State<TenantExploreView>
                       padding: const EdgeInsets.all(24),
                       child: Column(
                         children: [
-                          const Text('Data lokal gagal dimuat.'),
+                          Text(
+                            widget.catalogUpdates != null
+                                ? 'Katalog online belum dapat dimuat. Periksa koneksi internet.'
+                                : 'Data lokal gagal dimuat.',
+                          ),
                           FilledButton(
                             onPressed: _reload,
                             child: const Text('Coba lagi'),
@@ -401,11 +464,13 @@ class _TenantExploreViewState extends State<TenantExploreView>
                     ),
                   )
                 else if (results.isEmpty)
-                  const Card(
+                  Card(
                     child: Padding(
-                      padding: EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(24),
                       child: Text(
-                        'Belum ada kost yang cocok. Tambahkan kost pada Katalog Lokal atau ubah filter.',
+                        widget.catalogUpdates != null
+                            ? 'Belum ada kost yang cocok. Ubah filter atau tunggu publikasi baru.'
+                            : 'Belum ada kost yang cocok. Tambahkan kost pada Katalog Lokal atau ubah filter.',
                       ),
                     ),
                   )

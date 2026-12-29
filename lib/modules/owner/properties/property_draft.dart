@@ -3,6 +3,8 @@ import 'dart:typed_data';
 class PropertyDraft {
   PropertyDraft({
     this.id,
+    this.cloudRevision = 0,
+    this.syncConflict = false,
     this.latitude,
     this.longitude,
     this.accuracy,
@@ -21,6 +23,8 @@ class PropertyDraft {
   }) : photos = List.unmodifiable(photos);
 
   final int? id;
+  final int cloudRevision;
+  final bool syncConflict;
   final double? latitude;
   final double? longitude;
   final double? accuracy;
@@ -88,7 +92,7 @@ class PropertyDraft {
       return 'Maksimal 8 foto, masing-masing maksimal 2 MB.';
     }
     if (listedLocally && photos.isEmpty) {
-      return 'Tambahkan minimal satu foto untuk menampilkan kost di katalog lokal.';
+      return 'Tambahkan minimal satu foto untuk menampilkan kost di katalog.';
     }
     if ((latitude == null) != (longitude == null) ||
         (latitude != null && (!latitude.isFinite || latitude.abs() > 90)) ||
