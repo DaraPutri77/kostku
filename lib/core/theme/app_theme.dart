@@ -22,31 +22,32 @@ abstract final class AppTheme {
       );
 
   static ThemeData get lightTheme {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: AppColors.primary,
-      brightness: Brightness.light,
-    ).copyWith(
-      primary: AppColors.primary,
-      onPrimary: AppColors.onPrimary,
-      primaryContainer: AppColors.primaryContainer,
-      onPrimaryContainer: AppColors.onPrimaryContainer,
-      secondary: AppColors.secondary,
-      onSecondary: AppColors.onSecondary,
-      secondaryContainer: AppColors.secondaryContainer,
-      onSecondaryContainer: AppColors.onSecondaryContainer,
-      tertiary: AppColors.accent,
-      onTertiary: AppColors.onAccent,
-      tertiaryContainer: AppColors.accentContainer,
-      onTertiaryContainer: AppColors.onAccentContainer,
-      surface: AppColors.surface,
-      onSurface: AppColors.onSurface,
-      onSurfaceVariant: AppColors.muted,
-      outline: AppColors.outline,
-      outlineVariant: AppColors.border,
-      error: AppColors.error,
-      errorContainer: AppColors.errorContainer,
-      onErrorContainer: AppColors.onErrorContainer,
-    );
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: AppColors.primary,
+          brightness: Brightness.light,
+        ).copyWith(
+          primary: AppColors.primary,
+          onPrimary: AppColors.onPrimary,
+          primaryContainer: AppColors.primaryContainer,
+          onPrimaryContainer: AppColors.onPrimaryContainer,
+          secondary: AppColors.secondary,
+          onSecondary: AppColors.onSecondary,
+          secondaryContainer: AppColors.secondaryContainer,
+          onSecondaryContainer: AppColors.onSecondaryContainer,
+          tertiary: AppColors.accent,
+          onTertiary: AppColors.onAccent,
+          tertiaryContainer: AppColors.accentContainer,
+          onTertiaryContainer: AppColors.onAccentContainer,
+          surface: AppColors.surface,
+          onSurface: AppColors.onSurface,
+          onSurfaceVariant: AppColors.muted,
+          outline: AppColors.outline,
+          outlineVariant: AppColors.border,
+          error: AppColors.error,
+          errorContainer: AppColors.errorContainer,
+          onErrorContainer: AppColors.onErrorContainer,
+        );
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppRadius.md),
     );
@@ -67,7 +68,10 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
         hintStyle: const TextStyle(color: AppColors.muted, fontSize: 14),
         prefixIconColor: AppColors.muted,
         border: _inputBorder(AppColors.border),
@@ -112,24 +116,36 @@ abstract final class AppTheme {
         indicatorColor: AppColors.primaryContainer,
         surfaceTintColor: Colors.transparent,
       ),
+      cardTheme: CardThemeData(
+        color: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: AppColors.border),
+        ),
+      ),
       dividerColor: AppColors.border,
     );
     final typography = theme.textTheme;
     return theme.copyWith(
-      textTheme: typography.copyWith(
-        displayLarge: _type(36, 44, FontWeight.w700),
-        headlineLarge: _type(24, 32, FontWeight.w700),
-        headlineMedium: _type(20, 28, FontWeight.w700),
-        titleLarge: _type(18, 24, FontWeight.w600),
-        titleMedium: _type(16, 22, FontWeight.w600),
-        titleSmall: _type(14, 20, FontWeight.w600),
-        bodyLarge: _type(16, 24, FontWeight.w400),
-        bodyMedium: _type(14, 20, FontWeight.w400),
-        bodySmall: _type(12, 18, FontWeight.w400),
-        labelLarge: _type(14, 20, FontWeight.w600),
-        labelMedium: _type(12, 16, FontWeight.w600),
-        labelSmall: _type(12, 14, FontWeight.w600),
-      ).apply(fontFamily: 'PlusJakartaSans'),
+      textTheme: typography
+          .copyWith(
+            displayLarge: _type(36, 44, FontWeight.w700),
+            headlineLarge: _type(24, 32, FontWeight.w700),
+            headlineMedium: _type(20, 28, FontWeight.w700),
+            titleLarge: _type(18, 24, FontWeight.w600),
+            titleMedium: _type(16, 22, FontWeight.w600),
+            titleSmall: _type(14, 20, FontWeight.w600),
+            bodyLarge: _type(16, 24, FontWeight.w400),
+            bodyMedium: _type(14, 20, FontWeight.w400),
+            bodySmall: _type(12, 18, FontWeight.w400),
+            labelLarge: _type(14, 20, FontWeight.w600),
+            labelMedium: _type(12, 16, FontWeight.w600),
+            labelSmall: _type(12, 14, FontWeight.w600),
+          )
+          .apply(fontFamily: 'PlusJakartaSans'),
     );
   }
 }
