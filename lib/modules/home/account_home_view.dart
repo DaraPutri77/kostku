@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 import '../../core/services/cloud_property_repository.dart';
 
+import '../../core/constants/app_colors.dart';
 import '../../core/services/device_location_service.dart';
 import '../../core/services/property_draft_repository.dart';
 import '../../core/services/supabase_account_repository.dart';
@@ -70,114 +71,69 @@ class _AccountHomeViewState extends State<AccountHomeView> {
   @override
   void dispose() {
     final drafts = _drafts;
-    if (drafts != null) unawaited(drafts.close().catchError((Object _) {}));
+    if (drafts != null) {
+      unawaited(drafts.close().catchError((Object _) {}));
+    }
     super.dispose();
   }
 
-  Future<void> _openOwner() async {
-    final drafts = _drafts;
-    if (drafts == null ||
-        widget.repository.profile?.role != AccountRole.owner) {
-      return;
-    }
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => OwnerPropertiesView(
-          repository: drafts,
-          locationReader: () => readPropertyLocation(context, _location),
-        ),
-      ),
-    );
-    if (mounted) setState(() {});
-  }
+  int _tab = 0;
+  String _accountQuery = '';
+  AccountRole? _accountRole;
 
-  void _openTenant() {
-    final catalog = _catalog;
-    if (catalog == null ||
-        widget.repository.profile?.role != AccountRole.tenant) {
-      return;
-    }
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => TenantExploreView(
-          locationReader: _location,
-          loader: catalog.catalog,
-          catalogUpdates: catalog.catalogUpdates,
-          catalogLabel: 'Katalog online · Kost dari pemilik terdaftar',
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final profile = widget.repository.profile;
-    return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        title: const Text('KostKu'),
-        actions: [
-          Obx(
-            () => TextButton.icon(
-              onPressed: widget.controller.isLoggingOut.value
-                  ? null
-                  : widget.controller.logout,
-              icon: const Icon(Icons.logout),
-              label: const Text('Keluar'),
-            ),
-          ),
-        ],
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
-          child: ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              const KostKuBrand(),
-              const SizedBox(height: 24),
-              if (profile == null)
-                const KostKuNotice(
-                  message:
-                      'Profil sesi tidak tersedia. Keluar dan masuk kembali.',
+  Widget _admin() => Scaffold(
+    appBar: AppBar(
+      automaticallyImplyLeading: false,
+      title: const Text('Administrator'),
+    ),
+    body: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1080),
+        child: FutureBuilder<List<AccountProfile>>(
+          future: _profiles,
+          builder: (context, snapshot) {
+            final accounts = snapshot.data ?? const <AccountProfile>[];
+            final filtered = accounts
+                .where(
+                  (a) =>
+                      (_accountRole == null || a.role == _accountRole) &&
+                      a.fullName.toLowerCase().contains(
+                        _accountQuery.toLowerCase().trim(),
+                      ),
                 )
-              else ...[
-                Text(
-                  'Halo, ${profile.fullName}',
-                  style: Theme.of(context).textTheme.headlineLarge,
+                .toList();
+            return ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Pusat pengelolaan',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 26,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      SizedBox(height: 6),
+                      Text(
+                        'Pantau akun KostKu berdasarkan data server.',
+                        style: TextStyle(color: Color(0xFFD6E8C1)),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  profile.role.label,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 20),
-                if (profile.role == AccountRole.owner) ...[
-                  const KostKuNotice(
-                    message: 'Publikasikan kost untuk menampilkannya kepada penyewa. Perubahan lokal akan disinkronkan saat koneksi tersedia.',
-                  ),
-                  const SizedBox(height: 16),
-                  DashboardActionTile(
-                    label: 'Kost saya',
-                    description: 'Tambah, lihat, ubah dan hapus kost, foto serta lokasi.',
-                    icon: Icons.home_work_outlined,
-                    onTap: _openOwner,
-                  ),
-                ] else if (profile.role == AccountRole.tenant) ...[
-                  DashboardActionTile(
-                    label: 'Jelajah kost',
-                    description: 'Cari kost berdasarkan area, harga, fasilitas, dan lokasi.',
-                    icon: Icons.search_outlined,
-                    onTap: _openTenant,
-                  ),
-                  const SizedBox(height: 16),
-                  const KostKuNotice(
-                    message: 'Jelajahi kost yang dipublikasikan oleh pemilik. Pemesanan online belum tersedia.',
-                  ),
-                ] else ...[
-                  const Text('Daftar akun server'),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
+                const SizedBox(height: 16),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: OutlinedButton.icon(
                     onPressed: () {
                       final next = _loadProfiles();
                       setState(() {
@@ -187,38 +143,224 @@ class _AccountHomeViewState extends State<AccountHomeView> {
                     icon: const Icon(Icons.refresh),
                     label: const Text('Muat ulang akun'),
                   ),
-                  FutureBuilder<List<AccountProfile>>(
-                    future: _profiles,
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState != ConnectionState.done) {
-                        return const Center(child: CircularProgressIndicator());
-                      }
-                      if (snapshot.hasError) {
-                        return const Text(
-                          'Daftar akun gagal dimuat. Periksa koneksi dan hak akses admin.',
-                        );
-                      }
-                      final profiles = snapshot.data ?? [];
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                ),
+                const SizedBox(height: 16),
+                if (snapshot.connectionState != ConnectionState.done)
+                  const Center(child: CircularProgressIndicator())
+                else if (snapshot.hasError)
+                  const KostKuNotice(
+                    message: 'Daftar akun gagal dimuat. Periksa koneksi dan hak akses admin.',
+                  )
+                else ...[
+                  Text(
+                    '${accounts.length} akun terdaftar',
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: 12),
+                  DashboardGrid(
+                    minWidth: 150,
+                    children: [
+                      for (final role in AccountRole.values)
+                        DashboardMetric(
+                          label: role.label,
+                          value:
+                              '${accounts.where((a) => a.role == role).length}',
+                          icon: role == AccountRole.owner
+                              ? Icons.apartment
+                              : role == AccountRole.admin
+                              ? Icons.admin_panel_settings_outlined
+                              : Icons.person_outline,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  TextField(
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      hintText: 'Cari nama akun',
+                    ),
+                    onChanged: (v) => setState(() => _accountQuery = v),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Semua akun'),
+                        selected: _accountRole == null,
+                        onSelected: (_) => setState(() => _accountRole = null),
+                      ),
+                      for (final role in AccountRole.values)
+                        ChoiceChip(
+                          label: Text(role.label),
+                          selected: role == _accountRole,
+                          onSelected: (_) =>
+                              setState(() => _accountRole = role),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  if (filtered.isEmpty)
+                    const Text('Tidak ada akun yang cocok.')
+                  else
+                    Card(
+                      child: Column(
                         children: [
-                          Text('${profiles.length} akun terdaftar'),
-                          for (final account in profiles)
+                          for (final account in filtered)
                             ListTile(
-                              leading: const Icon(Icons.person_outline),
+                              leading: const CircleAvatar(
+                                child: Icon(Icons.person_outline),
+                              ),
                               title: Text(account.fullName),
                               subtitle: Text(account.role.label),
                             ),
                         ],
-                      );
-                    },
-                  ),
+                      ),
+                    ),
                 ],
               ],
-            ],
-          ),
+            );
+          },
         ),
       ),
+    ),
+  );
+
+  Widget _profile(AccountProfile? profile) => Scaffold(
+    appBar: AppBar(
+      automaticallyImplyLeading: false,
+      title: const Text('Profil'),
+    ),
+    body: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            const KostKuBrand(),
+            const SizedBox(height: 28),
+            const CircleAvatar(
+              radius: 38,
+              child: Icon(Icons.person_outline, size: 40),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              profile?.fullName ?? 'Profil tidak tersedia',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineLarge,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              profile?.role.label ?? 'Masuk kembali untuk memuat profil',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 32),
+            Obx(
+              () => OutlinedButton.icon(
+                onPressed: widget.controller.isLoggingOut.value
+                    ? null
+                    : widget.controller.logout,
+                icon: const Icon(Icons.logout),
+                label: const Text('Keluar'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = widget.repository.profile;
+    if (profile == null) {
+      return _profile(null);
+    }
+    final role = profile.role;
+    final label = role == AccountRole.tenant
+        ? 'Jelajah'
+        : role == AccountRole.owner
+        ? 'Kost saya'
+        : 'Akun';
+    final icon = role == AccountRole.tenant
+        ? Icons.explore_outlined
+        : role == AccountRole.owner
+        ? Icons.apartment
+        : Icons.group_outlined;
+    final Widget main;
+    if (role == AccountRole.owner && _drafts != null) {
+      main = OwnerPropertiesView(
+        repository: _drafts!,
+        locationReader: () => readPropertyLocation(context, _location),
+      );
+    } else if (role == AccountRole.tenant && _catalog != null) {
+      final catalog = _catalog!;
+      main = TenantExploreView(
+        locationReader: _location,
+        loader: catalog.catalog,
+        catalogUpdates: catalog.catalogUpdates,
+        catalogLabel: 'Katalog online · Kost dari pemilik terdaftar',
+      );
+    } else if (role == AccountRole.admin) {
+      main = _admin();
+    } else {
+      main = const Center(child: Text('Sesi belum siap. Masuk kembali.'));
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 1000;
+        final pages = IndexedStack(
+          index: _tab,
+          children: [main, _profile(profile)],
+        );
+        return Scaffold(
+          body: Row(
+            children: [
+              if (wide)
+                NavigationRail(
+                  extended: constraints.maxWidth >= 1360,
+                  backgroundColor: AppColors.surface,
+                  leading: const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Icon(
+                      Icons.home_work,
+                      color: AppColors.primary,
+                      size: 32,
+                    ),
+                  ),
+                  selectedIndex: _tab,
+                  onDestinationSelected: (i) => setState(() => _tab = i),
+                  destinations: [
+                    NavigationRailDestination(
+                      icon: Icon(icon),
+                      label: Text(label),
+                    ),
+                    const NavigationRailDestination(
+                      icon: Icon(Icons.person_outline),
+                      label: Text('Profil'),
+                    ),
+                  ],
+                ),
+              if (wide) const VerticalDivider(width: 1),
+              Expanded(child: pages),
+            ],
+          ),
+          bottomNavigationBar: wide
+              ? null
+              : NavigationBar(
+                  selectedIndex: _tab,
+                  onDestinationSelected: (i) => setState(() => _tab = i),
+                  destinations: [
+                    NavigationDestination(icon: Icon(icon), label: label),
+                    const NavigationDestination(
+                      icon: Icon(Icons.person_outline),
+                      label: 'Profil',
+                    ),
+                  ],
+                ),
+        );
+      },
     );
   }
 }
