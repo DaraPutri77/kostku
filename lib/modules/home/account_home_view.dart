@@ -59,9 +59,13 @@ class _AccountHomeViewState extends State<AccountHomeView> {
         _catalog = gateway;
       }
     } else if (profile?.role == AccountRole.admin) {
-      _profiles = widget.repository.listProfiles();
+      _profiles = _loadProfiles();
     }
   }
+
+  Future<List<AccountProfile>> _loadProfiles() =>
+      Future<List<AccountProfile>>.sync(widget.repository.listProfiles)
+          .timeout(const Duration(seconds: 20));
 
   @override
   void dispose() {
@@ -174,9 +178,12 @@ class _AccountHomeViewState extends State<AccountHomeView> {
                   const Text('Daftar akun server'),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
-                    onPressed: () => setState(
-                      () => _profiles = widget.repository.listProfiles(),
-                    ),
+                    onPressed: () {
+                      final next = _loadProfiles();
+                      setState(() {
+                        _profiles = next;
+                      });
+                    },
                     icon: const Icon(Icons.refresh),
                     label: const Text('Muat ulang akun'),
                   ),

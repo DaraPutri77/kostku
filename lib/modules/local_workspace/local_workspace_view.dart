@@ -44,95 +44,95 @@ List<ExploreListing> localCatalog(Iterable<PropertyDraft> records) => [
       ),
 ];
 
-Future<PropertyLocation> readPropertyLocation(BuildContext context, LocationReader location) async {
-    try {
-      final value = await location.locate();
-      if (!context.mounted || !hasMapLocation(value)) {
-        throw const PropertyLocationException(
-          'Lokasi perangkat tidak valid atau halaman ditutup.',
-        );
-      }
-      if (needsBroadPreview(value)) {
-        final use = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Lokasi perangkat masih berupa perkiraan'),
-            content: Text(
-              'Akurasi sekitar ${formatLocationAccuracy(value.accuracy)}. Gunakan hanya bila Anda yakin berada di lokasi kost. Anda dapat membatalkan dan mengisi alamat manual.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Batal'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Gunakan perkiraan'),
-              ),
-            ],
-          ),
-        );
-        if (!context.mounted || use != true) {
-          throw const PropertyLocationException(
-            'Lokasi tidak dipilih. Alamat manual tetap dapat digunakan.',
-          );
-        }
-      }
-      var address = value.address;
-      var area = value.area;
-      final reverse = ReverseAddressService.shared;
-      if ((address == null || address.trim().isEmpty) &&
-          reverse.available &&
-          reverse.requiresOnlineConsent) {
-        final allowed = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Cari alamat properti?'),
-            content: const Text(
-              'Koordinat terpilih akan dikirim ke Photon atau Geoapify jika dikonfigurasi. Anda dapat tetap menggunakan koordinat dan memasukkan alamat manual tanpa mengirimkannya.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Isi manual'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Cari alamat'),
-              ),
-            ],
-          ),
-        );
-        if (!context.mounted) {
-          throw const PropertyLocationException(
-            'Halaman lokasi telah ditutup.',
-          );
-        }
-        if (allowed == true) {
-          try {
-            final resolved = await reverse.reverse(
-              value.latitude,
-              value.longitude,
-            );
-            address = resolved?.address ?? address;
-            area = resolved?.area ?? area;
-          } catch (_) {
-            // Keep valid original coordinates and permit a manual address.
-          }
-        }
-      }
-      return PropertyLocation(
-        latitude: value.latitude,
-        longitude: value.longitude,
-        accuracy: value.accuracy,
-        address: address,
-        area: area,
+Future<PropertyLocation> readPropertyLocation(
+  BuildContext context,
+  LocationReader location,
+) async {
+  try {
+    final value = await location.locate();
+    if (!context.mounted || !hasMapLocation(value)) {
+      throw const PropertyLocationException(
+        'Lokasi perangkat tidak valid atau halaman ditutup.',
       );
-    } on DeviceLocationException catch (e) {
-      throw PropertyLocationException(e.message);
     }
+    if (needsBroadPreview(value)) {
+      final use = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Lokasi perangkat masih berupa perkiraan'),
+          content: Text(
+            'Akurasi sekitar ${formatLocationAccuracy(value.accuracy)}. Gunakan hanya bila Anda yakin berada di lokasi kost. Anda dapat membatalkan dan mengisi alamat manual.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Gunakan perkiraan'),
+            ),
+          ],
+        ),
+      );
+      if (!context.mounted || use != true) {
+        throw const PropertyLocationException(
+          'Lokasi tidak dipilih. Alamat manual tetap dapat digunakan.',
+        );
+      }
+    }
+    var address = value.address;
+    var area = value.area;
+    final reverse = ReverseAddressService.shared;
+    if ((address == null || address.trim().isEmpty) &&
+        reverse.available &&
+        reverse.requiresOnlineConsent) {
+      final allowed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Cari alamat properti?'),
+          content: const Text(
+            'Koordinat terpilih akan dikirim ke Photon atau Geoapify jika dikonfigurasi. Anda dapat tetap menggunakan koordinat dan memasukkan alamat manual tanpa mengirimkannya.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Isi manual'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Cari alamat'),
+            ),
+          ],
+        ),
+      );
+      if (!context.mounted) {
+        throw const PropertyLocationException('Halaman lokasi telah ditutup.');
+      }
+      if (allowed == true) {
+        try {
+          final resolved = await reverse.reverse(
+            value.latitude,
+            value.longitude,
+          );
+          address = resolved?.address ?? address;
+          area = resolved?.area ?? area;
+        } catch (_) {
+          // Keep valid original coordinates and permit a manual address.
+        }
+      }
+    }
+    return PropertyLocation(
+      latitude: value.latitude,
+      longitude: value.longitude,
+      accuracy: value.accuracy,
+      address: address,
+      area: area,
+    );
+  } on DeviceLocationException catch (e) {
+    throw PropertyLocationException(e.message);
   }
-
+}
 
 class _LocalWorkspaceViewState extends State<LocalWorkspaceView> {
   late final PropertyDraftRepository _repository;
@@ -160,7 +160,10 @@ class _LocalWorkspaceViewState extends State<LocalWorkspaceView> {
 
   void _refresh() {
     if (mounted) {
-      setState(() => _records = _repository.list());
+      final next = _repository.list();
+      setState(() {
+        _records = next;
+      });
     }
   }
 

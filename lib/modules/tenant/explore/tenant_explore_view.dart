@@ -62,32 +62,46 @@ class _TenantExploreViewState extends State<TenantExploreView>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _listings = widget.loader();
+    _listings = _loadCatalog();
+    _watchLoad(_listings);
     if (widget.catalogUpdates != null) {
-      _catalogLoading = true;
-      void initialFinished() {
-        _catalogLoading = false;
-        if (_catalogQueued && mounted) {
-          _catalogQueued = false;
-          _reload();
-        }
-      }
-
-      unawaited(
-        _listings.then<void>(
-          (_) => initialFinished(),
-          onError: (Object _, StackTrace _) => initialFinished(),
-        ),
-      );
       _catalogSubscription = widget.catalogUpdates!.listen(
         (_) => _reload(),
-        onError: (Object _) {},
+        onError: (Object _) {
+          // Polling and manual refresh still work if Realtime disconnects.
+        },
       );
       _catalogPoll = Timer.periodic(
         const Duration(seconds: 30),
         (_) => _reload(),
       );
     }
+  }
+
+  // Catch synchronous loader failures too. A hung request must never leave
+  // the screen permanently locked. FutureBuilder cannot cancel network I/O,
+  // but a response arriving after this timeout is ignored by the wrapper.
+  Future<List<ExploreListing>> _loadCatalog() =>
+      Future<List<ExploreListing>>.sync(widget.loader)
+          .timeout(const Duration(seconds: 45));
+
+  void _watchLoad(Future<List<ExploreListing>> request) {
+    _catalogLoading = true;
+    void finish() {
+      _catalogLoading = false;
+      if (!mounted) return;
+      if (_catalogQueued) {
+        _catalogQueued = false;
+        _reload();
+      }
+    }
+
+    unawaited(
+      request.then<void>(
+        (_) => finish(),
+        onError: (Object _, StackTrace _) => finish(),
+      ),
+    );
   }
 
   @override
@@ -107,35 +121,24 @@ class _TenantExploreViewState extends State<TenantExploreView>
     if (state != AppLifecycleState.resumed && _sensor != null) {
       _stopSensor();
     }
+    if (state == AppLifecycleState.resumed && widget.catalogUpdates != null) {
+      _reload();
+    }
   }
 
   void _reload() {
     if (!mounted) return;
-    if (widget.catalogUpdates == null) {
-      setState(() => _listings = widget.loader());
-      return;
-    }
     if (_catalogLoading) {
       _catalogQueued = true;
       return;
     }
-    _catalogLoading = true;
-    final next = widget.loader();
-    setState(() => _listings = next);
-    void finish() {
-      _catalogLoading = false;
-      if (_catalogQueued && mounted) {
-        _catalogQueued = false;
-        _reload();
-      }
-    }
-
-    unawaited(
-      next.then<void>(
-        (_) => finish(),
-        onError: (Object _, StackTrace _) => finish(),
-      ),
-    );
+    final next = _loadCatalog();
+    // Register completion BEFORE updating the widget. Do not use an arrow
+    // assignment here: returning a Future from setState throws in debug mode.
+    _watchLoad(next);
+    setState(() {
+      _listings = next;
+    });
   }
 
   void _stopSensor([String? message]) {
@@ -258,6 +261,8 @@ class _TenantExploreViewState extends State<TenantExploreView>
         child: FutureBuilder<List<ExploreListing>>(
           future: _listings,
           builder: (context, snapshot) {
+            final loading = snapshot.connectionState != ConnectionState.done;
+            final hasError = snapshot.hasError;
             final list = snapshot.data ?? const <ExploreListing>[];
             final results = filterListings(
               list,
@@ -418,9 +423,11 @@ class _TenantExploreViewState extends State<TenantExploreView>
                   children: [
                     Expanded(
                       child: Text(
-                        snapshot.connectionState != ConnectionState.done
-                            ? 'Memuat...'
-                            : snapshot.hasError
+                        loading
+                            ? (snapshot.hasData
+                                  ? '${results.length} hasil · Memperbarui...'
+                                  : 'Memuat...')
+                            : hasError
                             ? 'Katalog belum tersedia'
                             : '${results.length} hasil',
                         style: Theme.of(context).textTheme.titleMedium,
@@ -433,18 +440,18 @@ class _TenantExploreViewState extends State<TenantExploreView>
                   ],
                 ),
                 OutlinedButton.icon(
-                  onPressed:
-                      snapshot.connectionState == ConnectionState.done &&
-                          !snapshot.hasError
+                  onPressed: !loading && !hasError
                       ? () => _showMap(results)
                       : null,
                   icon: const Icon(Icons.map_outlined),
                   label: const Text('Lihat peta hasil pencarian'),
                 ),
                 const SizedBox(height: 8),
-                if (snapshot.connectionState != ConnectionState.done)
+                if (loading && snapshot.hasData)
+                  const LinearProgressIndicator(),
+                if (loading && !snapshot.hasData)
                   const Center(child: CircularProgressIndicator())
-                else if (snapshot.hasError)
+                else if (hasError)
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
@@ -463,7 +470,7 @@ class _TenantExploreViewState extends State<TenantExploreView>
                       ),
                     ),
                   )
-                else if (results.isEmpty)
+                else if (results.isEmpty && !loading)
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
