@@ -197,6 +197,18 @@ class SupabasePropertyGateway implements PropertyCloudGateway {
           monthlyPrice: (row['monthly_price'] as num).toInt(),
           availableRooms: (row['available_rooms'] as num).toInt(),
           facilities: List<String>.from(row['facilities'] as List),
+          totalRooms: (row['total_rooms'] as num).toInt(),
+          rules: row['rules'] as String?,
+          galleryLoader: () async {
+            _requireUser();
+            final images = <Uint8List>[];
+            for (final path in paths) {
+              final bytes = _catalogPhotos[path] ?? await _photo(path);
+              _requireUser();
+              images.add(bytes);
+            }
+            return images;
+          },
           latitude: (row['latitude'] as num?)?.toDouble(),
           longitude: (row['longitude'] as num?)?.toDouble(),
           photo: photo,
@@ -230,7 +242,9 @@ class CloudPropertyRepository implements PropertyDraftRepository {
   Stream<void> get changes => _changes.stream;
 
   void _notify() {
-    if (!_closed) _changes.add(null);
+    if (!_closed) {
+      _changes.add(null);
+    }
   }
 
   @override
@@ -241,7 +255,9 @@ class CloudPropertyRepository implements PropertyDraftRepository {
 
   @override
   Future<int> save(PropertyDraft draft) async {
-    if (_closed) throw StateError('Sesi telah ditutup.');
+    if (_closed) {
+      throw StateError('Sesi telah ditutup.');
+    }
     final id = await local.save(draft);
     unawaited(sync());
     return id;
@@ -249,17 +265,23 @@ class CloudPropertyRepository implements PropertyDraftRepository {
 
   @override
   Future<void> delete(int id) async {
-    if (_closed) throw StateError('Sesi telah ditutup.');
+    if (_closed) {
+      throw StateError('Sesi telah ditutup.');
+    }
     await local.delete(id);
     unawaited(sync());
   }
 
   // Single flight: no overlapping upload/retry. Local writes remain transactional.
   Future<void> sync({bool useServerForConflicts = false}) {
-    if (_closed) return Future<void>.value();
+    if (_closed) {
+      return Future<void>.value();
+    }
     final active = _active;
     if (active != null) {
-      if (!useServerForConflicts) return active;
+      if (!useServerForConflicts) {
+        return active;
+      }
       return active.then((_) => sync(useServerForConflicts: true));
     }
     final future = _run(useServerForConflicts).whenComplete(() {
@@ -276,27 +298,41 @@ class CloudPropertyRepository implements PropertyDraftRepository {
     try {
       final changes = await local.pending();
       for (final item in changes) {
-        if (_closed) return;
-        if (item.conflict) continue;
+        if (_closed) {
+          return;
+        }
+        if (item.conflict) {
+          continue;
+        }
         final result = await gateway.apply(item);
-        if (_closed) return;
+        if (_closed) {
+          return;
+        }
         if (result.conflict) {
           await local.conflict(item);
         } else {
           await local.acknowledge(item, result.revision);
         }
       }
-      if (_closed) return;
+      if (_closed) {
+        return;
+      }
       final rows = await gateway.ownerRows();
       for (final row in rows) {
-        if (_closed) return;
+        if (_closed) {
+          return;
+        }
         final id = row['id'] as String;
         final revision = (row['revision'] as num).toInt();
-        if (!await local.needsRemote(id, revision, resolve: resolve)) continue;
+        if (!await local.needsRemote(id, revision, resolve: resolve)) {
+          continue;
+        }
         final draft = row['deleted'] == true
             ? null
             : await gateway.downloadDraft(row);
-        if (_closed) return;
+        if (_closed) {
+          return;
+        }
         await local.importRemote(id, revision, draft, resolve: resolve);
       }
     } catch (_) {
@@ -320,7 +356,9 @@ class CloudPropertyRepository implements PropertyDraftRepository {
     _closed = true;
     _timer?.cancel();
     final active = _active;
-    if (active != null) await active;
+    if (active != null) {
+      await active;
+    }
     await _changes.close();
     await local.close();
   }
