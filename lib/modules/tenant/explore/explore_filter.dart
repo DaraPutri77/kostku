@@ -20,11 +20,17 @@ class ExploreListing {
     this.photo,
     this.latitude,
     this.longitude,
+    this.totalRooms,
+    this.rules,
+    this.galleryLoader,
   });
 
   final int id;
   final String name, area, address, type;
   final int monthlyPrice, availableRooms;
+  final int? totalRooms;
+  final String? rules;
+  final Future<List<Uint8List>> Function()? galleryLoader;
   final List<String> facilities;
   final Uint8List? photo;
   final double? latitude, longitude;
