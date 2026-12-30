@@ -10,6 +10,9 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../../core/services/property_draft_repository.dart';
 import '../../../core/services/cloud_property_repository.dart';
 import '../properties/property_draft.dart';
+import '../../../core/services/device_location_service.dart';
+import '../../../core/services/place_search_service.dart';
+import '../../tenant/location/location_view.dart';
 
 class PropertyFormView extends StatefulWidget {
   const PropertyFormView({
@@ -18,10 +21,12 @@ class PropertyFormView extends StatefulWidget {
     this.draft,
     this.locationReader,
     this.onSaved,
+    this.pointPicker,
   });
   final PropertyDraftRepository repository;
   final PropertyDraft? draft;
   final PropertyLocationReader? locationReader;
+  final Future<PlaceSelection?> Function()? pointPicker;
 
   /// Sends the committed row ID explicitly to the parent, independent of the
   /// route result. No notification is sent for validation/write failures.
@@ -142,9 +147,13 @@ class _PropertyFormViewState extends State<PropertyFormView> {
       } finally {
         codec.dispose();
       }
-      if (mounted) setState(() => _photos.add(bytes));
+      if (mounted) {
+        setState(() => _photos.add(bytes));
+      }
     } on FormatException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) {
+        setState(() => _error = e.message);
+      }
     } catch (_) {
       if (mounted) {
         setState(
@@ -152,7 +161,9 @@ class _PropertyFormViewState extends State<PropertyFormView> {
         );
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
 
@@ -195,8 +206,58 @@ class _PropertyFormViewState extends State<PropertyFormView> {
         setState(() => _error = 'Lokasi gagal. Lengkapi alamat secara manual.');
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
+  }
+
+  Future<void> _choosePropertyPoint() async {
+    if (_busy) {
+      return;
+    }
+    final pointPicker = widget.pointPicker;
+    final result = pointPicker == null
+        ? await Navigator.of(context).push<TenantSearchLocation>(
+            MaterialPageRoute(
+              builder: (_) => TenantLocationView(
+                reader: DeviceLocationService(),
+                initialArea: _area.text,
+                initialPlace:
+                    _latitude != null && _longitude != null && _accuracy == null
+                    ? PlaceSelection(
+                        name: 'Titik pilihan',
+                        label: 'Titik properti',
+                        latitude: _latitude!,
+                        longitude: _longitude!,
+                        manualPoint: true,
+                        isArea: false,
+                      )
+                    : null,
+              ),
+            ),
+          )
+        : TenantSearchLocation(area: '', place: await pointPicker());
+    if (!mounted || result == null) {
+      return;
+    }
+    final point = result.place;
+    if (point == null || !point.isValid || !point.manualPoint) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Pilih titik tepat letak kost pada peta, bukan hanya nama area.',
+          ),
+        ),
+      );
+      return;
+    }
+    setState(() {
+      _latitude = point.latitude;
+      _longitude = point.longitude;
+      _accuracy = null;
+      _error = null;
+    });
   }
 
   void _showSaveError(String message) {
@@ -284,7 +345,9 @@ class _PropertyFormViewState extends State<PropertyFormView> {
             : 'Kost gagal disimpan ke SQLite (${error.runtimeType}). Data formulir masih tersedia. Coba lagi.',
       );
     } finally {
-      if (mounted && _busy) setState(() => _busy = false);
+      if (mounted && _busy) {
+        setState(() => _busy = false);
+      }
     }
   }
 
@@ -389,17 +452,26 @@ class _PropertyFormViewState extends State<PropertyFormView> {
                       icon: const Icon(Icons.my_location),
                       label: const Text('Gunakan lokasi properti'),
                     ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _choosePropertyPoint,
+                    icon: const Icon(Icons.pin_drop_outlined),
+                    label: const Text('Tentukan titik kost di peta'),
+                  ),
+                  const Text(
+                    'Pilih titik bangunan kost secara manual jika Anda tidak sedang berada di sana.',
+                  ),
                   if (_latitude != null && _longitude != null) ...[
                     const SizedBox(height: 8),
                     Text(
-                      'Titik perangkat: ${_latitude!.toStringAsFixed(6)}, ${_longitude!.toStringAsFixed(6)}',
+                      'Titik properti: ${_latitude!.toStringAsFixed(6)}, ${_longitude!.toStringAsFixed(6)}',
                     ),
                     if (_accuracy != null)
                       Text(
                         'Akurasi sekitar ${_accuracy!.toStringAsFixed(0)} m',
                       ),
                     const Text(
-                      'Pastikan Anda berada di lokasi kost atau hapus titik dan isi alamat manual.',
+                      'Pastikan titik berada tepat pada bangunan kost.',
                     ),
                     TextButton(
                       onPressed: _busy
@@ -409,7 +481,7 @@ class _PropertyFormViewState extends State<PropertyFormView> {
                               _longitude = null;
                               _accuracy = null;
                             }),
-                      child: const Text('Hapus titik GPS'),
+                      child: const Text('Hapus titik'),
                     ),
                   ],
                   const SizedBox(height: 12),
