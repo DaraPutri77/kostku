@@ -58,9 +58,11 @@ class RentalWorkspaceView extends StatefulWidget {
     super.key,
     required this.service,
     required this.owner,
+    this.onBrowse,
   });
   final RentalService service;
   final bool owner;
+  final VoidCallback? onBrowse;
   @override
   State<RentalWorkspaceView> createState() => _RentalWorkspaceViewState();
 }
@@ -141,17 +143,102 @@ class _RentalWorkspaceViewState extends State<RentalWorkspaceView> {
     child: Text(label),
   );
 
-  Widget _rows(List<Widget> records, String empty) => ListView(
-    padding: const EdgeInsets.all(16),
-    children: [
-      if (records.isEmpty)
-        Padding(
-          padding: const EdgeInsets.all(24),
-          child: Center(child: Text(empty)),
-        ),
-      ...records,
-    ],
+  Widget _rows(
+    List<Widget> records,
+    String empty, {
+    IconData icon = Icons.receipt_long_outlined,
+    String? detail,
+    bool browse = false,
+  }) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 900),
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (records.isEmpty)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 32,
+                ),
+                child: Column(
+                  children: [
+                    CircleAvatar(
+                      radius: 30,
+                      backgroundColor: Theme.of(context)
+                          .colorScheme
+                          .primaryContainer,
+                      child: Icon(
+                        icon,
+                        size: 28,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      empty,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    if (detail != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        detail,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ],
+                    if (browse && widget.onBrowse != null) ...[
+                      const SizedBox(height: 18),
+                      FilledButton.icon(
+                        onPressed: widget.onBrowse,
+                        icon: Icon(
+                          widget.owner
+                              ? Icons.apartment_outlined
+                              : Icons.search,
+                        ),
+                        label: Text(
+                          widget.owner ? 'Lihat kost saya' : 'Cari kost',
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ...records,
+        ],
+      ),
+    ),
   );
+
+  Widget _summary(RentalSnapshot data) {
+    final pending = data.rentals
+        .where((row) => row['status'] == 'requested')
+        .length;
+    final active = data.rentals
+        .where((row) => row['status'] == 'active')
+        .length;
+    final unpaid = data.invoices
+        .where((row) => row['status'] == 'unpaid')
+        .length;
+    Widget item(IconData icon, String title, int number) => Padding(
+      padding: const EdgeInsets.only(right: 10),
+      child: Chip(avatar: Icon(icon, size: 18), label: Text('$title: $number')),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+      child: Wrap(
+        runSpacing: 4,
+        children: [
+          item(Icons.hourglass_top, 'Pengajuan', pending),
+          item(Icons.key_outlined, 'Sewa aktif', active),
+          item(Icons.receipt_outlined, 'Belum lunas', unpaid),
+        ],
+      ),
+    );
+  }
 
   Widget _card(String title, String info, List<Widget> actions) => Card(
     child: Padding(
@@ -332,14 +419,19 @@ class _RentalWorkspaceViewState extends State<RentalWorkspaceView> {
     for (final r in data.rentals) {
       (customers[r['tenant_id'] as String] ??= []).add(r);
     }
-    return _rows([
-      for (final entries in customers.values)
-        _card(
-          '${entries.first['tenant_name']}',
-          '${entries.length} pengajuan/sewa · ${entries.where((r) => r['status'] == 'active').length} aktif\n${entries.map((r) => r['property_name']).toSet().join(', ')}',
-          [],
-        ),
-    ], 'Belum ada pelanggan dari pengajuan sewa.');
+    return _rows(
+      [
+        for (final entries in customers.values)
+          _card(
+            '${entries.first['tenant_name']}',
+            '${entries.length} pengajuan/sewa · ${entries.where((r) => r['status'] == 'active').length} aktif\n${entries.map((r) => r['property_name']).toSet().join(', ')}',
+            [],
+          ),
+      ],
+      'Belum ada pelanggan',
+      icon: Icons.group_outlined,
+      detail: 'Data pelanggan muncul setelah ada pengajuan sewa.',
+    );
   }
 
   @override
@@ -380,10 +472,17 @@ class _RentalWorkspaceViewState extends State<RentalWorkspaceView> {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
+            if (data != null && !_loading && _error == null) _summary(data),
             if (data == null)
-              const Expanded(
+              Expanded(
                 child: Center(
-                  child: Text('Muat ulang untuk menampilkan aktivitas.'),
+                  child: _loading
+                      ? const CircularProgressIndicator()
+                      : OutlinedButton.icon(
+                          onPressed: _reload,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Coba lagi'),
+                        ),
                 ),
               )
             else
@@ -392,15 +491,24 @@ class _RentalWorkspaceViewState extends State<RentalWorkspaceView> {
                   children: [
                     _rows(
                       data.rentals.map(_rental).toList(),
-                      'Belum ada pengajuan atau riwayat sewa.',
+                      'Belum ada sewa',
+                      icon: Icons.key_outlined,
+                      detail: widget.owner
+                          ? 'Pengajuan dari penyewa akan muncul di sini.'
+                          : 'Ajukan sewa dari detail kost pilihanmu.',
+                      browse: true,
                     ),
                     _rows(
                       data.invoices.map(_invoice).toList(),
-                      'Belum ada tagihan.',
+                      'Belum ada tagihan',
+                      icon: Icons.receipt_outlined,
+                      detail: 'Tagihan muncul saat pengajuan sewa disetujui.',
                     ),
                     _rows(
                       data.payments.map(_transaction).toList(),
-                      'Belum ada riwayat transaksi.',
+                      'Belum ada transaksi',
+                      icon: Icons.payments_outlined,
+                      detail: 'Riwayat pembayaran akan tercatat di sini.',
                     ),
                     if (widget.owner) _customers(data),
                     _rows(
@@ -432,7 +540,12 @@ class _RentalWorkspaceViewState extends State<RentalWorkspaceView> {
                             ),
                           )
                           .toList(),
-                      'Belum ada percakapan. Penyewa dapat memulai dari detail kost.',
+                      'Belum ada chat',
+                      icon: Icons.chat_bubble_outline,
+                      detail: widget.owner
+                          ? 'Pesan dari calon penyewa akan muncul di sini.'
+                          : 'Hubungi pemilik dari halaman detail kost.',
+                      browse: !widget.owner,
                     ),
                   ],
                 ),

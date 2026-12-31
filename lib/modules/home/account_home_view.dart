@@ -17,8 +17,10 @@ import '../owner/properties/owner_properties_view.dart';
 import '../tenant/explore/tenant_explore_view.dart';
 import 'home_controller.dart';
 import '../rental/rental_workspace_view.dart';
-import '../rental/tenant_profile_view.dart';
+import '../profile/account_profile_panel.dart';
+import '../../core/services/account_profile_service.dart';
 import '../../core/services/rental_service.dart';
+import '../../core/services/favorite_store.dart';
 
 class AccountHomeView extends StatefulWidget {
   const AccountHomeView({
@@ -81,7 +83,6 @@ class _AccountHomeViewState extends State<AccountHomeView> {
   }
 
   int _tab = 0;
-  String? _updatedTenantName;
   String _accountQuery = '';
   AccountRole? _accountRole;
 
@@ -231,77 +232,77 @@ class _AccountHomeViewState extends State<AccountHomeView> {
     ),
   );
 
-  Widget _profile(AccountProfile? profile) => Scaffold(
-    appBar: AppBar(
-      automaticallyImplyLeading: false,
-      title: const Text('Profil'),
-    ),
-    body: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: ListView(
-          padding: const EdgeInsets.all(24),
-          children: [
-            const KostKuBrand(),
-            const SizedBox(height: 28),
-            const CircleAvatar(
-              radius: 38,
-              child: Icon(Icons.person_outline, size: 40),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              _updatedTenantName ??
-                  profile?.fullName ??
-                  'Profil tidak tersedia',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineLarge,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              profile?.role.label ?? 'Masuk kembali untuk memuat profil',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 32),
-            if (profile?.role == AccountRole.tenant) ...[
-              FilledButton.icon(
-                onPressed: () async {
-                  final name = await Navigator.of(context).push<String>(
-                    MaterialPageRoute(
-                      builder: (_) => TenantProfileView(
-                        service: RentalService(
-                          sb.Supabase.instance.client,
-                          profile!.id,
+  Widget _profile(AccountProfile? profile) {
+    if (profile != null && profile.role != AccountRole.admin) {
+      return Obx(
+        () => AccountProfilePanel(
+          key: ValueKey(profile.id),
+          service: CloudAccountProfileService(
+            sb.Supabase.instance.client,
+            profile.id,
+          ),
+          initialName: profile.fullName,
+          role: profile.role.name,
+          onLogout: widget.controller.isLoggingOut.value ? null : _logout,
+        ),
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: const Text('Profil'),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: ListView(
+            padding: const EdgeInsets.all(24),
+            children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Row(
+                    children: [
+                      ProfileAvatar(name: profile?.fullName ?? '', size: 74),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              profile?.fullName ?? 'Profil tidak tersedia',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            Text(profile?.role.label ?? 'Masuk kembali'),
+                          ],
                         ),
                       ),
-                    ),
-                  );
-                  if (mounted && name != null) {
-                    setState(() => _updatedTenantName = name);
-                  }
-                },
-                icon: const Icon(Icons.edit_outlined),
-                label: const Text('Edit profil'),
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
+              Obx(
+                () => OutlinedButton.icon(
+                  onPressed: widget.controller.isLoggingOut.value
+                      ? null
+                      : _logout,
+                  icon: const Icon(Icons.logout),
+                  label: const Text('Keluar'),
+                ),
+              ),
             ],
-            Obx(
-              () => OutlinedButton.icon(
-                onPressed: widget.controller.isLoggingOut.value
-                    ? null
-                    : () async {
-                        if (await confirmKostKuLogout(context) && mounted) {
-                          await widget.controller.logout();
-                        }
-                      },
-                icon: const Icon(Icons.logout),
-                label: const Text('Keluar'),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
+
+  Future<void> _logout() async {
+    if (await confirmKostKuLogout(context) && mounted) {
+      await widget.controller.logout();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -332,7 +333,14 @@ class _AccountHomeViewState extends State<AccountHomeView> {
         locationReader: _location,
         loader: catalog.catalog,
         catalogUpdates: catalog.catalogUpdates,
-        catalogLabel: 'Katalog online · Kost dari pemilik terdaftar',
+        catalogLabel: 'Katalog online',
+        favoriteRepository: CloudFavoriteRepository(
+          sb.Supabase.instance.client,
+          profile.id,
+        ),
+        favoritesPage: _tab == 1,
+        onOpenFavorites: () => setState(() => _tab = 1),
+        onOpenBrowse: () => setState(() => _tab = 0),
       );
     } else if (role == AccountRole.admin) {
       main = _admin();
@@ -342,18 +350,24 @@ class _AccountHomeViewState extends State<AccountHomeView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 1000;
+        // Jelajah and Favorit deliberately share the same mounted catalog state.
+        final activityIndex = role == AccountRole.tenant ? 2 : 1;
+        final pageIndex = role == AccountRole.tenant && _tab > 0
+            ? _tab - 1
+            : _tab;
         final pages = IndexedStack(
-          index: _tab,
+          index: pageIndex,
           children: [
             main,
             if (role != AccountRole.admin)
-              _tab == 1
+              _tab == activityIndex
                   ? RentalWorkspaceView(
                       service: RentalService(
                         sb.Supabase.instance.client,
                         profile.id,
                       ),
                       owner: role == AccountRole.owner,
+                      onBrowse: () => setState(() => _tab = 0),
                     )
                   : const SizedBox.shrink(),
             _profile(profile),
@@ -364,7 +378,11 @@ class _AccountHomeViewState extends State<AccountHomeView> {
             children: [
               if (wide)
                 NavigationRail(
-                  extended: constraints.maxWidth >= 1360,
+                  extended: constraints.maxWidth >= 1100,
+                  minExtendedWidth: 200,
+                  labelType: constraints.maxWidth >= 1100
+                      ? NavigationRailLabelType.none
+                      : NavigationRailLabelType.all,
                   backgroundColor: AppColors.surface,
                   leading: const Padding(
                     padding: EdgeInsets.all(12),
@@ -381,6 +399,12 @@ class _AccountHomeViewState extends State<AccountHomeView> {
                       icon: Icon(icon),
                       label: Text(label),
                     ),
+                    if (role == AccountRole.tenant)
+                      const NavigationRailDestination(
+                        icon: Icon(Icons.favorite_border),
+                        selectedIcon: Icon(Icons.favorite),
+                        label: Text('Favorit'),
+                      ),
                     if (role != AccountRole.admin)
                       const NavigationRailDestination(
                         icon: Icon(Icons.receipt_long_outlined),
@@ -403,6 +427,12 @@ class _AccountHomeViewState extends State<AccountHomeView> {
                   onDestinationSelected: (i) => setState(() => _tab = i),
                   destinations: [
                     NavigationDestination(icon: Icon(icon), label: label),
+                    if (role == AccountRole.tenant)
+                      const NavigationDestination(
+                        icon: Icon(Icons.favorite_border),
+                        selectedIcon: Icon(Icons.favorite),
+                        label: 'Favorit',
+                      ),
                     if (role != AccountRole.admin)
                       const NavigationDestination(
                         icon: Icon(Icons.receipt_long_outlined),

@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:convert';
 
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../../../core/services/favorite_store.dart';
+
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 import '../../../core/constants/app_colors.dart';
@@ -14,6 +14,7 @@ import 'package:sensors_plus/sensors_plus.dart';
 import '../../../core/services/device_location_service.dart';
 import '../../../core/services/place_search_service.dart';
 import '../../../widgets/dashboard_components.dart';
+import '../../../widgets/kostku_welcome_banner.dart';
 import '../location/location_view.dart';
 import '../location/location_accuracy.dart';
 import 'explore_filter.dart';
@@ -29,6 +30,10 @@ class TenantExploreView extends StatefulWidget {
     this.testCatalog = false,
     this.catalogLabel,
     this.catalogUpdates,
+    this.favoriteRepository,
+    this.favoritesPage = false,
+    this.onOpenFavorites,
+    this.onOpenBrowse,
   });
   final LocationReader locationReader;
   final ExploreLoader loader;
@@ -36,6 +41,10 @@ class TenantExploreView extends StatefulWidget {
   final bool testCatalog;
   final String? catalogLabel;
   final Stream<int>? catalogUpdates;
+  final FavoriteRepository? favoriteRepository;
+  final bool favoritesPage;
+  final VoidCallback? onOpenFavorites;
+  final VoidCallback? onOpenBrowse;
 
   @override
   State<TenantExploreView> createState() => _TenantExploreViewState();
@@ -48,12 +57,7 @@ class _TenantExploreViewState extends State<TenantExploreView>
   int? _maxPrice;
   bool _onlyAvailable = false;
   bool _favoritesOnly = false;
-  final Set<int> _favorites = {};
-  final _storage = FlutterSecureStorage();
-  String? _favoriteKey;
-  bool _favoritesReady = false;
-  bool _favoritesSessionOnly = false;
-  Future<void> _favoriteWrites = Future<void>.value();
+  late final FavoriteStore _favorites;
   ExploreSort _sort = ExploreSort.recommended;
   DeviceLocation? _device;
   PlaceSelection? _place;
@@ -77,7 +81,11 @@ class _TenantExploreViewState extends State<TenantExploreView>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _onlyAvailable = widget.catalogUpdates != null;
-    unawaited(_readFavorites());
+    _favorites = FavoriteStore(
+      widget.favoriteRepository ?? _defaultFavoriteRepository(),
+    );
+    _favorites.addListener(_favoriteChanged);
+    unawaited(_favorites.reload());
     _listings = _loadCatalog();
     _watchLoad(_listings);
     if (widget.catalogUpdates != null) {
@@ -94,67 +102,54 @@ class _TenantExploreViewState extends State<TenantExploreView>
     }
   }
 
-  Future<void> _readFavorites() async {
-    try {
-      if (widget.catalogUpdates == null && !widget.testCatalog) {
-        _favoriteKey = 'kostku_favorites_local_v1';
-      } else if (widget.catalogUpdates != null) {
-        final user = sb.Supabase.instance.client.auth.currentUser;
+  FavoriteRepository _defaultFavoriteRepository() {
+    if (widget.testCatalog) {
+      return MemoryFavoriteRepository();
+    }
+    if (widget.catalogUpdates != null) {
+      try {
+        final client = sb.Supabase.instance.client;
+        final user = client.auth.currentUser;
         if (user != null) {
-          _favoriteKey = 'kostku_favorites_${user.id}_v1';
+          return CloudFavoriteRepository(client, user.id);
         }
+      } catch (_) {
+        // Unconfigured preview only; authenticated AccountHome always injects.
       }
-      final key = _favoriteKey;
-      if (key != null) {
-        final raw = await _storage.read(key: key);
-        if (raw != null) {
-          _favorites.addAll((jsonDecode(raw) as List).whereType<int>());
-        }
-      } else {
-        _favoritesSessionOnly = true;
-      }
-    } catch (_) {
-      _favoritesSessionOnly = true;
-    } finally {
-      if (mounted) {
-        setState(() => _favoritesReady = true);
-      }
+      return MemoryFavoriteRepository();
+    }
+    return DeviceFavoriteRepository();
+  }
+
+  void _favoriteChanged() {
+    if (mounted) {
+      setState(() {});
     }
   }
 
-  void _toggleFavorite(int id) {
-    if (!_favoritesReady) {
-      return;
-    }
-    setState(() {
-      if (!_favorites.remove(id)) {
-        _favorites.add(id);
-      }
-    });
-    final key = _favoriteKey;
-    if (key == null) {
-      return;
-    }
-    final value = jsonEncode(_favorites.toList());
-    _favoriteWrites = _favoriteWrites.then((_) async {
-      try {
-        await _storage.write(key: key, value: value);
-      } catch (_) {
+  @override
+  void didUpdateWidget(covariant TenantExploreView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.favoritesPage && widget.favoritesPage) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          setState(() => _favoritesSessionOnly = true);
+          unawaited(_favorites.reload());
         }
-      }
-    });
+      });
+    }
   }
 
   void _openDetail(ExploreListing property) {
     Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => TenantPropertyDetailView(
-          property: property,
-          device: _device,
-          place: _place,
-          loader: widget.loader,
+        builder: (_) => FavoriteScope(
+          notifier: _favorites,
+          child: TenantPropertyDetailView(
+            property: property,
+            device: _device,
+            place: _place,
+            loader: widget.loader,
+          ),
         ),
       ),
     );
@@ -198,6 +193,8 @@ class _TenantExploreViewState extends State<TenantExploreView>
     }
     unawaited(_catalogSubscription?.cancel() ?? Future<void>.value());
     _catalogPoll?.cancel();
+    _favorites.removeListener(_favoriteChanged);
+    _favorites.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -216,6 +213,7 @@ class _TenantExploreViewState extends State<TenantExploreView>
     if (!mounted) {
       return;
     }
+    unawaited(_favorites.reload());
     if (_catalogLoading) {
       _catalogQueued = true;
       return;
@@ -344,10 +342,125 @@ class _TenantExploreViewState extends State<TenantExploreView>
     _place = null;
   });
 
+  Widget _favoriteError() => Card(
+    child: ListTile(
+      leading: const Icon(Icons.info_outline),
+      title: Text(_favorites.error!),
+      trailing: TextButton(
+        onPressed: _favorites.busy ? null : _favorites.reload,
+        child: const Text('Coba lagi'),
+      ),
+    ),
+  );
+
+  Widget _favoritePage(
+    AsyncSnapshot<List<ExploreListing>> snapshot,
+    List<ExploreListing> list,
+  ) {
+    final loading = snapshot.connectionState != ConnectionState.done;
+    final saved = list.where((p) => _favorites.contains(p.id)).toList();
+    final hidden = _favorites.ids.length - saved.length;
+    return ListView(
+      key: const PageStorageKey('kostku-favorites-scroll'),
+      padding: const EdgeInsets.all(20),
+      children: [
+        Text(
+          'Kost tersimpan',
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          _favorites.ready &&
+                  !snapshot.hasError &&
+                  (!loading || snapshot.hasData)
+              ? '${saved.length} kost di katalog'
+              : (_favorites.error != null || snapshot.hasError
+                    ? 'Daftar belum dapat dimuat.'
+                    : 'Memuat daftar favorit...'),
+        ),
+        const SizedBox(height: 16),
+        if (_favorites.error != null) _favoriteError(),
+        if (_favorites.busy || loading) const LinearProgressIndicator(),
+        if (snapshot.hasError)
+          Card(
+            child: ListTile(
+              title: const Text('Katalog belum dapat dimuat.'),
+              trailing: TextButton(
+                onPressed: _reload,
+                child: const Text('Coba lagi'),
+              ),
+            ),
+          )
+        else if (_favorites.ready && (!loading || snapshot.hasData)) ...[
+          if (hidden > 0 && !loading)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  '$hidden favorit tidak tampil di katalog saat ini. Daftar tersimpan tetap dipertahankan.',
+                ),
+              ),
+            ),
+          if (saved.isEmpty)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    const CircleAvatar(
+                      radius: 30,
+                      child: Icon(Icons.favorite_border, size: 30),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      _favorites.ids.isEmpty
+                          ? 'Belum ada favorit'
+                          : 'Belum ada favorit yang tampil',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Tekan ikon hati di katalog untuk menyimpan kost.',
+                      textAlign: TextAlign.center,
+                    ),
+                    if (widget.onOpenBrowse != null) ...[
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        onPressed: widget.onOpenBrowse,
+                        icon: const Icon(Icons.search),
+                        label: const Text('Jelajah kost'),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            )
+          else
+            DashboardGrid(
+              minWidth: 280,
+              children: [
+                for (final p in saved)
+                  _ListingCard(
+                    property: p,
+                    device: _device,
+                    place: _place,
+                    isFavorite: true,
+                    onFavorite: _favorites.canToggle
+                        ? () => unawaited(_favorites.toggle(p.id))
+                        : null,
+                    onOpen: () => _openDetail(p),
+                  ),
+              ],
+            ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Jelajah kost'),
+      title: Text(widget.favoritesPage ? 'Favorit' : 'Jelajah kost'),
       actions: [
         IconButton(
           onPressed: _reload,
@@ -365,6 +478,9 @@ class _TenantExploreViewState extends State<TenantExploreView>
             final loading = snapshot.connectionState != ConnectionState.done;
             final hasError = snapshot.hasError;
             final list = snapshot.data ?? const <ExploreListing>[];
+            if (widget.favoritesPage) {
+              return _favoritePage(snapshot, list);
+            }
             final filtered = filterListings(
               list,
               query: _query,
@@ -379,93 +495,25 @@ class _TenantExploreViewState extends State<TenantExploreView>
             final results = _favoritesOnly
                 ? filtered.where((p) => _favorites.contains(p.id)).toList()
                 : filtered;
-            final covers = list.where((p) => p.photo != null);
-            final cover = !hasError && covers.isNotEmpty ? covers.first : null;
             return ListView(
+              key: const PageStorageKey('kostku-explore-scroll'),
               padding: const EdgeInsets.all(20),
               children: [
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(26),
-                  ),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) => Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'KostKu',
-                                style: TextStyle(
-                                  color: Color(0xFFD6E8C1),
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              const Text(
-                                'Temukan tempat\nuntuk pulang.',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 30,
-                                  height: 1.18,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              const Text(
-                                'Cari kost sesuai budget, fasilitas, dan tempat tujuanmu.',
-                                style: TextStyle(color: Colors.white),
-                              ),
-                              const SizedBox(height: 10),
-                              Text(
-                                widget.catalogLabel ??
-                                    (widget.testCatalog
-                                        ? 'Data contoh untuk uji modul'
-                                        : 'Katalog lokal · Properti tersimpan di perangkat ini'),
-                                style: const TextStyle(
-                                  color: Color(0xFFD6E8C1),
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (constraints.maxWidth >= 650 && cover != null) ...[
-                          const SizedBox(width: 24),
-                          SizedBox(
-                            width: constraints.maxWidth * .40,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(18),
-                              child: AspectRatio(
-                                aspectRatio: 1.65,
-                                child: Image.memory(
-                                  cover.photo!,
-                                  fit: BoxFit.cover,
-                                  semanticLabel: 'Foto ${cover.name}',
-                                  errorBuilder: (_, _, _) => const ColoredBox(
-                                    color: AppColors.primaryContainer,
-                                    child: Icon(Icons.home_work_outlined),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
+                KostKuWelcomeBanner(
+                  title: 'Cari kost',
+                  subtitle:
+                      'Pilih lokasi, harga, dan fasilitas yang kamu butuhkan.',
+                  contextLabel:
+                      widget.catalogLabel ??
+                      (widget.testCatalog ? 'Katalog uji' : 'Katalog lokal'),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 12),
                 TextField(
                   controller: _search,
                   onChanged: (v) => setState(() => _query = v),
                   decoration: InputDecoration(
                     prefixIcon: const Icon(Icons.search),
-                    hintText: 'Cari nama, area atau fasilitas',
+                    hintText: 'Cari nama kost, area, fasilitas',
                     suffixIcon: _query.isEmpty
                         ? null
                         : IconButton(
@@ -485,7 +533,7 @@ class _TenantExploreViewState extends State<TenantExploreView>
                   label: Text(
                     _place?.name ??
                         (_device == null
-                            ? 'Pilih area / lokasi perangkat'
+                            ? 'Pilih lokasi'
                             : 'Titik GPS dipilih'),
                   ),
                 ),
@@ -499,17 +547,26 @@ class _TenantExploreViewState extends State<TenantExploreView>
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    FilterChip(
-                      avatar: Icon(
-                        _favoritesOnly ? Icons.favorite : Icons.favorite_border,
-                        size: 18,
+                    if (widget.onOpenFavorites != null)
+                      ActionChip(
+                        avatar: const Icon(Icons.favorite_border, size: 18),
+                        label: const Text('Favorit'),
+                        onPressed: widget.onOpenFavorites,
+                      )
+                    else
+                      FilterChip(
+                        avatar: Icon(
+                          _favoritesOnly
+                              ? Icons.favorite
+                              : Icons.favorite_border,
+                          size: 18,
+                        ),
+                        label: const Text('Favorit'),
+                        selected: _favoritesOnly,
+                        onSelected: _favorites.ready
+                            ? (v) => setState(() => _favoritesOnly = v)
+                            : null,
                       ),
-                      label: const Text('Favorit'),
-                      selected: _favoritesOnly,
-                      onSelected: _favoritesReady
-                          ? (v) => setState(() => _favoritesOnly = v)
-                          : null,
-                    ),
                     for (final type in ['Semua', 'Putra', 'Putri', 'Campur'])
                       ChoiceChip(
                         label: Text(type),
@@ -519,8 +576,9 @@ class _TenantExploreViewState extends State<TenantExploreView>
                   ],
                 ),
                 const SizedBox(height: 12),
-                if (_favoritesSessionOnly && _favorites.isNotEmpty)
-                  const Text('Favorit tersimpan untuk sesi ini saja.'),
+                if (_favorites.error != null) _favoriteError(),
+                if (!_favorites.ready && _favorites.busy)
+                  const LinearProgressIndicator(),
                 Card(
                   child: ExpansionTile(
                     initiallyExpanded: false,
@@ -714,8 +772,8 @@ class _TenantExploreViewState extends State<TenantExploreView>
                           device: _device,
                           place: _place,
                           isFavorite: _favorites.contains(p.id),
-                          onFavorite: _favoritesReady
-                              ? () => _toggleFavorite(p.id)
+                          onFavorite: _favorites.canToggle
+                              ? () => unawaited(_favorites.toggle(p.id))
                               : null,
                           onOpen: () => _openDetail(p),
                         ),
