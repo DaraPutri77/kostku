@@ -8,6 +8,7 @@ import '../../../core/services/place_search_service.dart';
 import '../location/location_accuracy.dart';
 import 'explore_filter.dart';
 import 'tenant_result_map_view.dart';
+import '../../../core/services/favorite_store.dart';
 
 class TenantPropertyDetailView extends StatefulWidget {
   const TenantPropertyDetailView({
@@ -107,6 +108,7 @@ class _TenantPropertyDetailViewState extends State<TenantPropertyDetailView> {
   @override
   Widget build(BuildContext context) {
     final p = _property;
+    final favorites = FavoriteScope.maybeOf(context);
     final km = p.distanceKm(widget.device, place: widget.place);
     final hasPoint = isMapCoordinate(p.latitude, p.longitude);
     final text = Theme.of(context).textTheme;
@@ -114,6 +116,20 @@ class _TenantPropertyDetailViewState extends State<TenantPropertyDetailView> {
       appBar: AppBar(
         title: const Text('Detail kost'),
         actions: [
+          if (favorites != null && !_removed)
+            IconButton(
+              tooltip: favorites.contains(p.id)
+                  ? 'Hapus dari favorit'
+                  : 'Simpan ke favorit',
+              onPressed: favorites.canToggle
+                  ? () => favorites.toggle(p.id)
+                  : null,
+              icon: Icon(
+                favorites.contains(p.id)
+                    ? Icons.favorite
+                    : Icons.favorite_border,
+              ),
+            ),
           IconButton(
             onPressed: _loading ? null : _refresh,
             tooltip: 'Muat ulang detail',
@@ -127,7 +143,18 @@ class _TenantPropertyDetailViewState extends State<TenantPropertyDetailView> {
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              if (_loading) const LinearProgressIndicator(),
+              if (_loading || favorites?.busy == true)
+                const LinearProgressIndicator(),
+              if (favorites != null && favorites.error != null)
+                Card(
+                  child: ListTile(
+                    title: Text(favorites.error!),
+                    trailing: TextButton(
+                      onPressed: favorites.busy ? null : favorites.reload,
+                      child: const Text('Coba lagi'),
+                    ),
+                  ),
+                ),
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.all(12),

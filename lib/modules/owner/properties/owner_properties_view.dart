@@ -7,6 +7,7 @@ import '../../../core/constants/app_colors.dart';
 
 import '../../../core/services/property_draft_repository.dart';
 import '../../../widgets/dashboard_components.dart';
+import '../../../widgets/kostku_welcome_banner.dart';
 import '../property_form/property_form_view.dart';
 import 'property_draft.dart';
 
@@ -280,30 +281,11 @@ class _OwnerPropertiesViewState extends State<OwnerPropertiesView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    padding: const EdgeInsets.all(22),
-                    child: const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Kelola properti',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 26,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        SizedBox(height: 6),
-                        Text(
-                          'Ringkasan properti dan ketersediaan kamar Anda.',
-                          style: TextStyle(color: Color(0xFFD6E8C1)),
-                        ),
-                      ],
-                    ),
+                  KostKuWelcomeBanner(
+                    title: 'Ringkasan kost',
+                    subtitle:
+                        '${drafts.where((d) => d.listedLocally).length} dipublikasikan · ${drafts.where((d) => !d.listedLocally).length} draft',
+                    showCharacter: false,
                   ),
                   if (_cloud != null) ...[
                     const SizedBox(height: 12),
@@ -321,7 +303,7 @@ class _OwnerPropertiesViewState extends State<OwnerPropertiesView> {
                                   : _cloud!.errorMessage ??
                                         (_cloud!.pendingCount > 0
                                             ? 'Ada perubahan yang belum dikirim.'
-                                            : 'Sinkronisasi selesai'),
+                                            : 'Sudah tersinkron'),
                             ),
                             Text(
                               '${_cloud!.pendingCount} perubahan menunggu · ${_cloud!.conflictCount} konflik',
