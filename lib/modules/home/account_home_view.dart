@@ -16,6 +16,9 @@ import '../local_workspace/local_workspace_view.dart';
 import '../owner/properties/owner_properties_view.dart';
 import '../tenant/explore/tenant_explore_view.dart';
 import 'home_controller.dart';
+import '../rental/rental_workspace_view.dart';
+import '../rental/tenant_profile_view.dart';
+import '../../core/services/rental_service.dart';
 
 class AccountHomeView extends StatefulWidget {
   const AccountHomeView({
@@ -78,6 +81,7 @@ class _AccountHomeViewState extends State<AccountHomeView> {
   }
 
   int _tab = 0;
+  String? _updatedTenantName;
   String _accountQuery = '';
   AccountRole? _accountRole;
 
@@ -246,7 +250,9 @@ class _AccountHomeViewState extends State<AccountHomeView> {
             ),
             const SizedBox(height: 16),
             Text(
-              profile?.fullName ?? 'Profil tidak tersedia',
+              _updatedTenantName ??
+                  profile?.fullName ??
+                  'Profil tidak tersedia',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.headlineLarge,
             ),
@@ -256,11 +262,37 @@ class _AccountHomeViewState extends State<AccountHomeView> {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 32),
+            if (profile?.role == AccountRole.tenant) ...[
+              FilledButton.icon(
+                onPressed: () async {
+                  final name = await Navigator.of(context).push<String>(
+                    MaterialPageRoute(
+                      builder: (_) => TenantProfileView(
+                        service: RentalService(
+                          sb.Supabase.instance.client,
+                          profile!.id,
+                        ),
+                      ),
+                    ),
+                  );
+                  if (mounted && name != null) {
+                    setState(() => _updatedTenantName = name);
+                  }
+                },
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text('Edit profil'),
+              ),
+              const SizedBox(height: 12),
+            ],
             Obx(
               () => OutlinedButton.icon(
                 onPressed: widget.controller.isLoggingOut.value
                     ? null
-                    : widget.controller.logout,
+                    : () async {
+                        if (await confirmKostKuLogout(context) && mounted) {
+                          await widget.controller.logout();
+                        }
+                      },
                 icon: const Icon(Icons.logout),
                 label: const Text('Keluar'),
               ),
@@ -312,7 +344,20 @@ class _AccountHomeViewState extends State<AccountHomeView> {
         final wide = constraints.maxWidth >= 1000;
         final pages = IndexedStack(
           index: _tab,
-          children: [main, _profile(profile)],
+          children: [
+            main,
+            if (role != AccountRole.admin)
+              _tab == 1
+                  ? RentalWorkspaceView(
+                      service: RentalService(
+                        sb.Supabase.instance.client,
+                        profile.id,
+                      ),
+                      owner: role == AccountRole.owner,
+                    )
+                  : const SizedBox.shrink(),
+            _profile(profile),
+          ],
         );
         return Scaffold(
           body: Row(
@@ -336,6 +381,11 @@ class _AccountHomeViewState extends State<AccountHomeView> {
                       icon: Icon(icon),
                       label: Text(label),
                     ),
+                    if (role != AccountRole.admin)
+                      const NavigationRailDestination(
+                        icon: Icon(Icons.receipt_long_outlined),
+                        label: Text('Aktivitas'),
+                      ),
                     const NavigationRailDestination(
                       icon: Icon(Icons.person_outline),
                       label: Text('Profil'),
@@ -353,6 +403,11 @@ class _AccountHomeViewState extends State<AccountHomeView> {
                   onDestinationSelected: (i) => setState(() => _tab = i),
                   destinations: [
                     NavigationDestination(icon: Icon(icon), label: label),
+                    if (role != AccountRole.admin)
+                      const NavigationDestination(
+                        icon: Icon(Icons.receipt_long_outlined),
+                        label: 'Aktivitas',
+                      ),
                     const NavigationDestination(
                       icon: Icon(Icons.person_outline),
                       label: 'Profil',
